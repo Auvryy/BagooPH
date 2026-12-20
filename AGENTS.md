@@ -11,16 +11,13 @@ Keep work direct, scoped, and concise. Inspect existing code before changing it;
 ## Safety and Git
 
 - Work only inside this repository.
-- **NEVER PUSH DIRECTLY TO `main`**: All feature work, bug fixes, UI updates, and modifications must be created and pushed to dedicated feature branches (e.g. `feature/<name>` or `fix/<name>`), never directly to `main`. Merges into `main` must occur exclusively through GitHub Pull Requests (PR).
-- **ONE ACTIVE BRANCH AT A TIME (`prompt -> branch -> push -> repeat`)**: Never create another branch while already working on an active feature branch. Once a feature branch is created, keep adding and committing follow-up prompts on that **same** branch until it is pushed (`push mango`) and merged/reset cleanly back on `main`.
-- **FRESH BASE**: Before starting any new branch or feature work, always ensure `main` is clean and up to date by running `git pull origin main`.
-- **STRICT PUSH POLICY**: Local `git add` and `git commit` are permitted, but NEVER run `git push` (even to feature branches) unless the user explicitly types the secret phrase: `push mango`. Under no circumstances should `git push origin main` ever be executed; pushes are strictly restricted to feature branches for PR review.
+- **SOLO DEVELOPER WORKFLOW — NO PULL REQUESTS**: The repository owner codes solo on this project. Do not create GitHub Pull Requests, do not prepare PR titles/bodies/drafts, and do not require PR-based merges into `main`. Work directly on `main` (or merge completed local branches directly into `main` when a branch is explicitly used).
+- **STRICT PUSH POLICY**: Local `git add` and `git commit` are permitted, but **NEVER run `git push`** unless the user explicitly says to push in the current request.
+- Keep `main` up to date before starting new work (`git pull origin main` when appropriate and clean).
 - For coding tasks, split work into small logical commits by feature or concern instead of one large commit.
 - Give every commit a clear subject and a concise description in the message body. Explain the concrete problem, what changes for the user, and why the change matters in plain language. Include relevant verification and remaining limitations; never invent checks or rely on filenames alone to explain the work.
-- Prepare a readable pull request description for the final branch handoff, covering the combined outcome and validation. Individual commit descriptions explain their own logical changes; a branch description must reflect the final scope.
-- Commit bodies do not automatically populate GitHub's pull request description. Prepare a separate PR title and body, and report whether they were saved on GitHub or remain a local draft. Use an authorized connected integration when available; never publish commits on the user's behalf.
 - Report every commit created, including its short hash and subject.
-- The repository owner is the sole author of every commit and pull request. Never add co-author trailers, AI tool or model names, or "generated with" footers to commits, PRs, code or documentation, and never change the Git author identity.
+- The repository owner is the sole author of every commit. Never add co-author trailers, AI tool or model names, or "generated with" footers to commits, code or documentation, and never change the Git author identity.
 - Preserve unrelated user changes.
 - Never store real IP addresses, hostnames, credentials, private keys, or secrets. Use placeholders such as `<SERVER_IP>`.
 - Tests must use isolated SQLite `:memory:` and must never wipe the PostgreSQL development/production database.
