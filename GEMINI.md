@@ -28,9 +28,8 @@ second conflicting copy of those instructions.
   unless the user explicitly says to push in the current request.
 - Use isolated SQLite `:memory:` for ordinary tests; never reset the development
   or production PostgreSQL database for testing.
-- The website design is being redone from scratch. Only the brand red `#E00D42`
-  (with `#C20836` and `#A1052B`), Philippine pesos and Shopping Bag wording are
-  fixed; see the Product Language and UI section of AGENTS.
+- Only the brand red `#E00D42` (with `#C20836` and `#A1052B`), Philippine pesos,
+  and Shopping Bag wording are fixed; see the Product Language and UI section of AGENTS.
 - Check actual seeders for demo identities/passwords; use [Getting started](GETTING_STARTED.md)
   for their documented source defaults. Do not restore retired demo shortcuts,
   role conversion or simulator routes.
