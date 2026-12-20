@@ -24,7 +24,8 @@ second conflicting copy of those instructions.
 ## Work and documentation
 
 - Work in this repository; preserve unrelated changes. Local staging and
-  descriptive commits are allowed. Only the user pushes.
+  descriptive commits are allowed. No PRs (solo developer workflow). Never push
+  unless the user explicitly says to push in the current request.
 - Use isolated SQLite `:memory:` for ordinary tests; never reset the development
   or production PostgreSQL database for testing.
 - The website design is being redone from scratch. Only the brand red `#E00D42`
