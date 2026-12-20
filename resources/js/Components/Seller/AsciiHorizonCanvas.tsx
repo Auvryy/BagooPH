@@ -7,13 +7,13 @@ interface AsciiHorizonCanvasProps {
 const GLYPHS = ' .·:-=+*#%@';
 
 /**
- * Interactive procedural ASCII perspective horizon rendered on a 2D canvas.
- * Evokes a deep-space crimson horizon arc using crisp typographic density glyphs
- * without WebGL overhead. Respects prefers-reduced-motion.
+ * Full-bleed procedural horizon shader combining a luminous crimson/rose
+ * planetary atmospheric arc with a moving 3D perspective ASCII grid below.
+ * Pure 2D canvas, DPR-scaled, pointer-reactive, and reduced-motion aware.
  */
 export default function AsciiHorizonCanvas({ className = '' }: AsciiHorizonCanvasProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const pointerRef = useRef({ x: 0.5, y: 0.65, active: false });
+    const pointerRef = useRef({ x: 0.5, y: 0.55, targetX: 0.5, targetY: 0.55, active: false });
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -32,7 +32,7 @@ export default function AsciiHorizonCanvas({ className = '' }: AsciiHorizonCanva
         let height = 0;
         let dpr = 1;
         let rafId = 0;
-        let startTime = performance.now();
+        const startTime = performance.now();
 
         const resize = () => {
             const rect = canvas.getBoundingClientRect();
@@ -50,13 +50,15 @@ export default function AsciiHorizonCanvas({ className = '' }: AsciiHorizonCanva
         const handlePointerMove = (e: PointerEvent) => {
             const rect = canvas.getBoundingClientRect();
             if (rect.width <= 0 || rect.height <= 0) return;
-            pointerRef.current.x = (e.clientX - rect.left) / rect.width;
-            pointerRef.current.y = (e.clientY - rect.top) / rect.height;
+            pointerRef.current.targetX = (e.clientX - rect.left) / rect.width;
+            pointerRef.current.targetY = (e.clientY - rect.top) / rect.height;
             pointerRef.current.active = true;
         };
 
         const handlePointerLeave = () => {
             pointerRef.current.active = false;
+            pointerRef.current.targetX = 0.5;
+            pointerRef.current.targetY = 0.55;
         };
 
         window.addEventListener('pointermove', handlePointerMove, { passive: true });
@@ -64,11 +66,74 @@ export default function AsciiHorizonCanvas({ className = '' }: AsciiHorizonCanva
 
         const render = (now: number) => {
             const t = reducedMotion ? 0 : (now - startTime) * 0.001;
+
+            // Smooth pointer interpolation
+            pointerRef.current.x += (pointerRef.current.targetX - pointerRef.current.x) * 0.06;
+            pointerRef.current.y += (pointerRef.current.targetY - pointerRef.current.y) * 0.06;
+            const px = pointerRef.current.x;
+            const py = pointerRef.current.y;
+
             ctx.clearRect(0, 0, width, height);
 
-            // Responsive glyph grid cell sizing
-            const cellW = width < 640 ? 12 : 14;
-            const cellH = width < 640 ? 15 : 17;
+            // 1. Soft atmospheric radial bloom behind the horizon crest
+            const cx = width * (0.5 + (px - 0.5) * 0.04);
+            const planetRadius = Math.max(width * 0.92, height * 1.35);
+            const crestY = height * 0.69;
+            const planetCenterY = crestY + planetRadius;
+
+            // Upper atmospheric glow halo
+            const haloGrad = ctx.createRadialGradient(
+                cx,
+                crestY + 12,
+                0,
+                cx,
+                crestY + 12,
+                Math.max(width * 0.58, 420)
+            );
+            haloGrad.addColorStop(0, 'rgba(255, 228, 236, 0.34)');
+            haloGrad.addColorStop(0.16, 'rgba(224, 13, 66, 0.36)');
+            haloGrad.addColorStop(0.45, 'rgba(140, 14, 52, 0.16)');
+            haloGrad.addColorStop(1, 'rgba(5, 6, 8, 0)');
+            ctx.fillStyle = haloGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. Dark planetary body silhouette masking below the crest
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, planetCenterY, planetRadius, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.lineTo(width + 100, height + 100);
+            ctx.lineTo(-100, height + 100);
+            ctx.closePath();
+
+            const bodyGrad = ctx.createLinearGradient(0, crestY, 0, height);
+            bodyGrad.addColorStop(0, 'rgba(28, 8, 16, 0.94)');
+            bodyGrad.addColorStop(0.25, 'rgba(10, 7, 11, 0.97)');
+            bodyGrad.addColorStop(1, 'rgba(5, 6, 8, 1)');
+            ctx.fillStyle = bodyGrad;
+            ctx.fill();
+
+            // Razor-bright horizon rim line
+            ctx.beginPath();
+            ctx.arc(cx, planetCenterY, planetRadius, Math.PI * 1.18, Math.PI * 1.82);
+            ctx.strokeStyle = 'rgba(255, 230, 238, 0.92)';
+            ctx.lineWidth = 2.2;
+            ctx.shadowColor = '#E00D42';
+            ctx.shadowBlur = 24;
+            ctx.stroke();
+
+            // Secondary softer crimson rim
+            ctx.beginPath();
+            ctx.arc(cx, planetCenterY, planetRadius + 2, Math.PI * 1.16, Math.PI * 1.84);
+            ctx.strokeStyle = 'rgba(224, 13, 66, 0.72)';
+            ctx.lineWidth = 5;
+            ctx.shadowColor = '#E00D42';
+            ctx.shadowBlur = 38;
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. Procedural ASCII field: sparse cosmic dust above + moving 3D perspective grid below
+            const cellW = width < 640 ? 13 : 15;
+            const cellH = width < 640 ? 16 : 18;
             const cols = Math.ceil(width / cellW);
             const rows = Math.ceil(height / cellH);
 
@@ -76,75 +141,73 @@ export default function AsciiHorizonCanvas({ className = '' }: AsciiHorizonCanva
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
-            const px = pointerRef.current.x;
-            const py = pointerRef.current.y;
-
-            // Curved horizon center sits in the lower-middle of the hero stage
-            const horizonBaseY = 0.72;
-            const arcRadius = 0.68;
-
             for (let r = 0; r < rows; r++) {
-                const ny = (r + 0.5) / rows;
-                // Skip very top rows where headline sits for ultra-clean contrast
-                if (ny < 0.06) continue;
+                const y = (r + 0.5) * cellH;
+                const ny = y / height;
+
+                // Keep upper headline space pristine
+                if (ny < 0.36) continue;
 
                 for (let c = 0; c < cols; c++) {
-                    const nx = (c + 0.5) / cols;
-                    const dx = (nx - 0.5) * 1.45;
+                    const x = (c + 0.5) * cellW;
+                    const nx = x / width;
 
-                    // Parabolic/orbital horizon curve
-                    const curveY = horizonBaseY - Math.max(0, arcRadius - dx * dx * 1.42) * 0.24;
-                    const distFromArc = ny - curveY;
+                    // Distance from planetary arc
+                    const dxC = x - cx;
+                    const dyC = y - planetCenterY;
+                    const distFromArc = Math.sqrt(dxC * dxC + dyC * dyC) - planetRadius;
+                    // distFromArc > 0 is above the horizon; < 0 is inside/below the planet surface
 
-                    // Sharp atmospheric ridge right at the horizon arc
-                    const ridge = Math.exp(-Math.pow(distFromArc / 0.032, 2));
-                    // Upper ambient halo above the arc
-                    const halo = distFromArc < 0 ? Math.exp(-Math.pow(distFromArc / 0.16, 2)) * 0.52 : 0;
-                    // Perspective terrain grid fading down below the arc
-                    let gridWave = 0;
-                    if (distFromArc > 0) {
-                        const depth = Math.max(0.02, distFromArc);
-                        const perspX = (nx - 0.5) / (depth + 0.16);
-                        const flowZ = 1.8 / (depth + 0.08) + t * 1.15;
-                        const latLines = Math.pow(Math.abs(Math.sin(perspX * 3.1)), 12);
-                        const lonLines = Math.pow(Math.abs(Math.sin(flowZ * 1.5)), 14);
-                        const fade = Math.exp(-depth * 4.2) * (1 - Math.abs(nx - 0.5) * 1.45);
-                        gridWave = Math.max(0, (latLines + lonLines) * fade * 0.78);
+                    let intensity = 0;
+                    let isGrid = false;
+
+                    if (distFromArc >= -4 && distFromArc < 140) {
+                        // Atmospheric ASCII corona just above the glowing crest
+                        const corona = Math.exp(-Math.pow(Math.max(0, distFromArc) / 48, 2));
+                        const shimmer = 0.5 + 0.5 * Math.sin(nx * 18 + t * 0.8 + ny * 9);
+                        const edgeFade = Math.max(0, 1 - Math.pow((nx - 0.5) / 0.52, 2));
+                        intensity = corona * (0.28 + 0.42 * shimmer) * edgeFade;
+                    } else if (distFromArc < -4) {
+                        // Perspective 3D wireframe terrain grid below the horizon
+                        isGrid = true;
+                        const depth = Math.max(8, -distFromArc) / (height * 0.35);
+                        const perspX = (nx - 0.5 + (px - 0.5) * 0.03) / (depth + 0.14);
+                        const perspZ = 1.65 / (depth + 0.08) + t * 0.9;
+
+                        const meridian = Math.pow(Math.abs(Math.sin(perspX * 3.4)), 14);
+                        const parallel = Math.pow(Math.abs(Math.sin(perspZ * 1.45)), 16);
+                        const nodePulse = meridian * parallel * 1.5;
+
+                        const radialFade = Math.max(0, 1 - Math.pow((nx - 0.5) / 0.55, 2));
+                        const depthFade = Math.exp(-depth * 2.2);
+                        intensity = Math.min(1, (meridian * 0.55 + parallel * 0.55 + nodePulse) * radialFade * depthFade);
                     }
 
-                    // Gentle organic ripple drift across the arc
-                    const drift = Math.sin(nx * 10.0 + t * 0.9) * Math.cos(ny * 8.0 - t * 0.6) * 0.09;
-
-                    // Subtle pointer illumination
-                    let pointerGlow = 0;
+                    // Interactive cursor illumination
                     if (pointerRef.current.active) {
                         const pdx = nx - px;
-                        const pdy = (ny - py) * 0.72;
-                        pointerGlow = Math.exp(-(pdx * pdx + pdy * pdy) / 0.026) * 0.45;
+                        const pdy = (ny - py) * 0.7;
+                        const pGlow = Math.exp(-(pdx * pdx + pdy * pdy) / 0.018) * 0.38;
+                        intensity = Math.min(1, intensity + pGlow);
                     }
 
-                    // Edge vignette keeps sides calm
-                    const vignetteX = Math.max(0, 1 - Math.pow((nx - 0.5) / 0.58, 2));
-                    const intensity = Math.max(0, Math.min(1, (ridge * 0.95 + halo + gridWave + pointerGlow + drift * (ridge + halo)) * vignetteX));
-
-                    if (intensity < 0.09) continue;
+                    if (intensity < 0.08) continue;
 
                     const glyphIdx = Math.min(GLYPHS.length - 1, Math.floor(intensity * GLYPHS.length));
                     const ch = GLYPHS[glyphIdx];
                     if (ch === ' ') continue;
 
-                    // Palette blends deep ember crimson (#E00D42) into hot rose-white core on the ridge
-                    if (intensity > 0.78 && ridge > 0.45) {
-                        ctx.fillStyle = `rgba(255, 224, 232, ${Math.min(0.95, intensity)})`;
-                    } else if (intensity > 0.46) {
-                        ctx.fillStyle = `rgba(224, 13, 66, ${Math.min(0.88, intensity * 0.95)})`;
-                    } else if (distFromArc > 0.01) {
-                        ctx.fillStyle = `rgba(180, 38, 72, ${Math.min(0.65, intensity * 0.9)})`;
+                    if (!isGrid && intensity > 0.52) {
+                        ctx.fillStyle = `rgba(255, 214, 226, ${Math.min(0.85, intensity)})`;
+                    } else if (isGrid && intensity > 0.55) {
+                        ctx.fillStyle = `rgba(255, 160, 184, ${Math.min(0.82, intensity)})`;
+                    } else if (isGrid) {
+                        ctx.fillStyle = `rgba(224, 13, 66, ${Math.min(0.62, intensity * 0.95)})`;
                     } else {
-                        ctx.fillStyle = `rgba(196, 130, 148, ${Math.min(0.55, intensity * 0.85)})`;
+                        ctx.fillStyle = `rgba(224, 13, 66, ${Math.min(0.48, intensity * 0.85)})`;
                     }
 
-                    ctx.fillText(ch, (c + 0.5) * cellW, (r + 0.5) * cellH);
+                    ctx.fillText(ch, x, y);
                 }
             }
 
