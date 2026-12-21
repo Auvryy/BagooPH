@@ -1,14 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Head } from '@inertiajs/react';
-import { ArrowDown, ArrowRight, ArrowUpRight, CheckCircle2, Package, ScanLine, Store, Truck } from 'lucide-react';
 import '../../../css/seller-landing.css';
 import BagooLogo from '@/Components/BagooLogo';
 import { getDomainUrl } from '@/utils/domain';
-import SellerStoryScene, { IntroPhase } from '@/Components/Seller/Landing/SellerStoryScene';
-import IntroTruckTransition, { IntroWipeHandle } from '@/Components/Seller/Landing/IntroTruckTransition';
+import SellerCinemaStage, { IntroPhase } from '@/Components/Seller/Landing/SellerCinemaStage';
+import IntroTruckTransition from '@/Components/Seller/Landing/IntroTruckTransition';
 import SellerLandingNav, { LandingChapter } from '@/Components/Seller/Landing/SellerLandingNav';
-import LiquidGlassCard from '@/Components/Seller/Landing/LiquidGlassCard';
-import EarningsPreviewWidget from '@/Components/Seller/Landing/EarningsPreviewWidget';
 
 const CHAPTERS: LandingChapter[] = [
     { id: 'hero', label: 'Overview' },
@@ -18,66 +15,32 @@ const CHAPTERS: LandingChapter[] = [
     { id: 'launch', label: 'Launch' },
 ];
 
-const HERO_STATS = [
-    { value: '90%', label: 'Seller share of product sales' },
-    { value: '14', label: 'Master categories' },
-    { value: 'COD & Wallet', label: 'Verified checkout options' },
-];
-
-const PICKUP_STEPS = [
-    {
-        icon: Package,
-        title: 'Confirm & pack',
-        detail: 'Accept orders, prepare items, and print one barcode waybill per parcel.',
-    },
-    {
-        icon: ScanLine,
-        title: 'Doorstep rider scan',
-        detail: 'Your assigned pickup rider verifies and scans the waybill to take custody.',
-    },
-    {
-        icon: Truck,
-        title: 'Hub-to-hub tracking',
-        detail: 'Follow parcels from the origin Bayan Hub through Mother Hubs to destination.',
-    },
-];
-
-const SHOP_CAPABILITIES = [
-    '14 Master Categories',
-    'AI-Assisted Tags',
-    'Variant SKUs',
-    'Vouchers & Flash Sales',
-];
-
-const ONBOARDING_STEPS = [
-    {
-        step: '01',
-        title: 'Register one shop',
-        detail: 'Choose one approved master category and set your pickup address.',
-    },
-    {
-        step: '02',
-        title: 'Admin verification',
-        detail: 'Submit identity and business records for platform review before selling.',
-    },
-    {
-        step: '03',
-        title: 'List & dispatch',
-        detail: 'Publish products with variant stock, print waybills, and hand off to riders.',
-    },
-];
+function chapterForProgress(p: number): string {
+    if (p < 0.15) return 'hero';
+    if (p < 0.40) return 'pickup';
+    if (p < 0.65) return 'earnings';
+    if (p < 0.86) return 'delivery';
+    return 'launch';
+}
 
 export default function Landing() {
     const scrollProgressRef = useRef<number>(0);
-    const wipeRef = useRef<IntroWipeHandle | null>(null);
-    const skipIntroRef = useRef<boolean>(false);
 
-    const [phase, setPhase] = useState<IntroPhase>('loading');
-    const [loadProgress, setLoadProgress] = useState<number>(0.08);
-    const [activeChapter, setActiveChapter] = useState<string>('hero');
+    const instantSkip = useMemo(() => {
+        if (typeof window === 'undefined') return false;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const params = new URLSearchParams(window.location.search);
+        return reduced || params.get('skipIntro') === '1';
+    }, []);
+
+    const phaseRef = useRef<IntroPhase>(instantSkip ? 'settled' : 'loading');
+    const [phase, setPhase] = useState<IntroPhase>(instantSkip ? 'settled' : 'loading');
+    const [loadProgress, setLoadProgress] = useState<number>(0.1);
+    const [scrollPct, setScrollPct] = useState<number>(0);
     const [webglFallback, setWebglFallback] = useState<boolean>(false);
 
     const handlePhaseChange = useCallback((next: IntroPhase) => {
+        phaseRef.current = next;
         setPhase(next);
     }, []);
 
@@ -85,34 +48,52 @@ export default function Landing() {
         setLoadProgress(value);
     }, []);
 
+    const handleReady = useCallback(() => {
+        if (instantSkip) {
+            phaseRef.current = 'settled';
+            setPhase('settled');
+        }
+    }, [instantSkip]);
+
     const handleWebGLFallback = useCallback(() => {
         setWebglFallback(true);
+        phaseRef.current = 'settled';
         setPhase('settled');
     }, []);
 
     const handleSkipIntro = useCallback(() => {
-        skipIntroRef.current = true;
+        phaseRef.current = 'settled';
+        setPhase('settled');
     }, []);
 
-    // Track continuous scroll progress into a mutable ref (zero React re-renders per scroll frame!)
+    // Continuously track native browser scroll [0..1] for deterministic WebGL camera choreography
     useEffect(() => {
-        const updateScroll = () => {
+        let ticking = false;
+        const update = () => {
             const maxScroll = Math.max(
                 document.documentElement.scrollHeight - window.innerHeight,
                 1
             );
-            scrollProgressRef.current = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+            const p = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+            scrollProgressRef.current = p;
+            if (!ticking) {
+                ticking = true;
+                requestAnimationFrame(() => {
+                    setScrollPct(p);
+                    ticking = false;
+                });
+            }
         };
-        updateScroll();
-        window.addEventListener('scroll', updateScroll, { passive: true });
-        window.addEventListener('resize', updateScroll);
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
         return () => {
-            window.removeEventListener('scroll', updateScroll);
-            window.removeEventListener('resize', updateScroll);
+            window.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
         };
     }, []);
 
-    // Lock scroll briefly during initial white logo preload only, unlock as soon as truck wipes/settles
+    // Hold scroll briefly only while the Beat 0-1 logo-to-truck intro plays
     useEffect(() => {
         if (phase === 'loading' || phase === 'morph') {
             document.documentElement.style.overflow = 'hidden';
@@ -124,395 +105,239 @@ export default function Landing() {
         };
     }, [phase]);
 
-    // Observe active section for minimal floating navigation & chapter dot rail
-    useEffect(() => {
-        const sections = CHAPTERS.map((c) => document.getElementById(c.id)).filter(
-            (el): el is HTMLElement => el !== null
-        );
-        if (sections.length === 0) return;
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const visible = entries
-                    .filter((e) => e.isIntersecting)
-                    .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-                if (visible[0]?.target.id) {
-                    setActiveChapter(visible[0].target.id);
-                }
-            },
-            {
-                rootMargin: '-42% 0px -42% 0px',
-                threshold: [0.05, 0.25, 0.5],
-            }
-        );
-
-        sections.forEach((s) => observer.observe(s));
-        return () => observer.disconnect();
-    }, []);
-
     const scrollToSection = (id: string) => {
         const el = document.getElementById(id);
-        if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
-    const isSkyFooter = activeChapter === 'launch';
-    const navVisible = phase === 'settled' || webglFallback;
+    const activeChapter = chapterForProgress(scrollPct);
+    const isSkyFooter = activeChapter === 'launch' || scrollPct > 0.85;
+    const contentVisible = phase === 'settled' || webglFallback;
 
     return (
         <div className="seller-landing-root selection:bg-[#E00D42] selection:text-white">
-            <Head title="BagooPH Seller — Sell to Every Door" />
+            <Head title="BagooPH Seller — Open Your Shop" />
 
-            {/* Persistent Full-Viewport 3D World Canvas */}
+            {/* Full-viewport 1-draw-call WebGL GLSL Fluted Optical Glass & Camera Cinema Stage */}
             {!webglFallback ? (
-                <SellerStoryScene
+                <SellerCinemaStage
                     scrollProgressRef={scrollProgressRef}
-                    wipeRef={wipeRef}
-                    onPhaseChange={handlePhaseChange}
+                    phaseRef={phaseRef}
                     onLoadProgress={handleLoadProgress}
+                    onReady={handleReady}
+                    onPhaseChange={handlePhaseChange}
                     onWebGLFallback={handleWebGLFallback}
-                    skipIntroRef={skipIntroRef}
+                    instantSkip={instantSkip}
                 />
             ) : (
                 <div
                     aria-hidden="true"
-                    className="fixed inset-0 z-0"
+                    className="fixed inset-0 z-0 bg-cover bg-center"
                     style={{
-                        background:
-                            'linear-gradient(180deg, #5F9ACA 0%, #B8D7EE 48%, #F4F6F9 100%)',
+                        backgroundImage: `url('/images/seller-landing/hero-birdseye.webp')`,
                     }}
                 />
             )}
 
-            {/* Seamless Beat 0-2 Intro Overlay: Logo -> 3D Truck -> Fluted Glass Curtain Wipe */}
-            {!webglFallback && (
+            {/* Beat 0 (Desktop - 1): Crisp white BagooPH vector logo preloader */}
+            {!webglFallback && !instantSkip && (
                 <IntroTruckTransition
-                    ref={wipeRef}
+                    loadProgress={loadProgress}
                     phase={phase}
-                    progress={loadProgress}
                     onSkip={handleSkipIntro}
                 />
             )}
 
-            {/* Minimal Liquid-Glass Top Navigation & Right-Edge Chapter Dot Rail */}
+            {/* Whisper-clean borderless top navigation */}
             <SellerLandingNav
                 chapters={CHAPTERS}
                 activeId={activeChapter}
                 isSkyFooter={isSkyFooter}
+                scrollProgress={scrollPct}
                 onNavigate={scrollToSection}
-                visible={navVisible}
+                visible={contentVisible}
             />
 
-            {/* Continuous 5-Chapter Scroll Choreography Layered Over the 3D World */}
+            {/* Editorial Scroll Story over the Live Studio Cinema Stage */}
             <main
-                className={`relative z-10 transition-opacity duration-500 ${
-                    navVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                className={`relative z-10 transition-opacity duration-200 ${
+                    contentVisible
+                        ? 'opacity-100 pointer-events-auto'
+                        : 'opacity-0 pointer-events-none'
                 }`}
             >
-                {/* SECTION 1 — HERO (Desktop - 4): Sunlit Neighborhood & Winding Road */}
+                {/* BEAT 3 (Desktop - 4): Bird's-Eye Neighborhood & Curved Road Hero */}
                 <section
                     id="hero"
-                    className="relative flex min-h-[118vh] flex-col justify-start lg:justify-center px-5 sm:px-8 lg:px-12 pt-[38vh] pb-16 lg:py-24"
+                    className="relative grid min-h-[100dvh] lg:min-h-[112dvh] grid-cols-1 lg:grid-cols-12 items-end lg:items-center px-6 sm:px-10 lg:px-14 pt-[43dvh] pb-12 lg:py-24 mx-auto max-w-[1320px]"
                 >
-                    {/* Whisper-soft left-edge daylight contrast veil so condensed headline pops over background */}
-                    <div
-                        aria-hidden="true"
-                        className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[56%] bg-gradient-to-r from-[#F3F7FB]/90 via-[#F3F7FB]/62 to-transparent"
-                    />
-                    <div className="relative mx-auto w-full max-w-[1160px]">
-                        <div className="mobile-hero-glass max-w-[500px] lg:max-w-[520px]">
-                            <div className="liquid-glass-chip inline-flex items-center gap-2 px-3.5 py-1.5">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#E00D42]" />
-                                <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#334155]">
-                                    BagooPH Seller
-                                </span>
-                            </div>
-
-                            <h1 className="seller-display-title mt-5 text-[clamp(3.6rem,7.2vw,6.15rem)] text-[#0F172A]">
-                                Sell to
-                                <br />
-                                every door.
-                            </h1>
-
-                            <p className="mt-5 max-w-[430px] text-[15.5px] sm:text-[17px] leading-relaxed text-[#334155]">
-                                One approved storefront, doorstep courier pickup, and tracked hub
-                                delivery across the Philippines.
-                            </p>
-
-                            <div className="mt-7 flex flex-wrap items-center gap-3">
-                                <a
-                                    href={getDomainUrl('seller', '/register')}
-                                    className="seller-cta-crimson inline-flex items-center gap-2 px-6 py-3 text-[13.5px] font-semibold"
-                                >
-                                    Open your shop
-                                    <ArrowRight className="h-4 w-4" />
-                                </a>
-                                <a
-                                    href={getDomainUrl('seller', '/login')}
-                                    className="liquid-glass-pill inline-flex items-center gap-2 px-5 py-3 text-[13.5px] font-semibold text-[#0F172A] transition hover:bg-white/90"
-                                >
-                                    Sign in
-                                </a>
-                                <button
-                                    type="button"
-                                    onClick={() => scrollToSection('pickup')}
-                                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-semibold text-[#334155] hover:text-[#0F172A] transition"
-                                >
-                                    Scroll
-                                    <ArrowDown className="h-3.5 w-3.5" />
-                                </button>
-                            </div>
-
-                            {/* Minimal Liquid-Glass 3-Stat Bar */}
-                            <LiquidGlassCard className="mt-9 max-w-[470px] px-5 py-4">
-                                <div className="grid grid-cols-3 gap-3 sm:gap-5">
-                                    {HERO_STATS.map((item) => (
-                                        <div key={item.label}>
-                                            <p className="text-[17px] sm:text-[20px] font-extrabold tracking-[-0.03em] text-[#0F172A] leading-tight">
-                                                {item.value}
-                                            </p>
-                                            <p className="mt-1 text-[11px] leading-snug text-[#475569]">
-                                                {item.label}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </div>
-                            </LiquidGlassCard>
-                        </div>
-                    </div>
-                </section>
-
-                {/* SECTION 2 — PICKUP (Desktop - 5): Open Truck Rear & Smiling Courier Thumbs-Up */}
-                <section
-                    id="pickup"
-                    className="relative flex min-h-[135vh] flex-col justify-start lg:justify-center px-5 sm:px-8 lg:px-12 pt-[42vh] pb-16 lg:py-28"
-                >
-                    <div className="mx-auto w-full max-w-[1160px]">
-                        <LiquidGlassCard
-                            flutedEdge
-                            className="max-w-[490px] p-6 sm:p-8"
-                        >
-                            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C20836]">
-                                01 / Doorstep Pickup
-                            </p>
-                            <h2 className="seller-display-title mt-3 text-[clamp(2.85rem,5vw,4.35rem)] text-[#0F172A]">
-                                Pack once.
-                                <br />
-                                We carry the rest.
-                            </h2>
-                            <p className="mt-4 text-[14.5px] sm:text-[15.5px] leading-relaxed text-[#334155]">
-                                Prepare each order inside your seller dashboard, attach one barcode
-                                waybill, and let a verified BagooPH rider scan and pick up from
-                                your doorstep.
-                            </p>
-
-                            <div className="mt-6 space-y-3">
-                                {PICKUP_STEPS.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <div
-                                            key={item.title}
-                                            className="flex items-start gap-3.5 rounded-[18px] bg-white/62 p-3.5 border border-white/80"
-                                        >
-                                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#FDF2F4] text-[#C20836]">
-                                                <Icon className="h-4.5 w-4.5" />
-                                            </div>
-                                            <div>
-                                                <h3 className="text-[13.5px] font-bold text-[#0F172A]">
-                                                    {item.title}
-                                                </h3>
-                                                <p className="mt-0.5 text-[12.5px] leading-snug text-[#475569]">
-                                                    {item.detail}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </LiquidGlassCard>
-                    </div>
-                </section>
-
-                {/* SECTION 3 — STOREFRONT & EARNINGS (Desktop - 6): Hero Parcel Transition */}
-                <section
-                    id="earnings"
-                    className="relative flex min-h-[135vh] flex-col justify-start lg:justify-center px-5 sm:px-8 lg:px-12 pt-[42vh] pb-16 lg:py-28"
-                >
-                    <div className="mx-auto w-full max-w-[1160px]">
-                        <LiquidGlassCard
-                            flutedEdge
-                            className="max-w-[495px] p-6 sm:p-8"
-                        >
-                            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C20836]">
-                                02 / Storefront & Earnings
-                            </p>
-                            <h2 className="seller-display-title mt-3 text-[clamp(2.85rem,5vw,4.35rem)] text-[#0F172A]">
-                                Keep 90% of
-                                <br />
-                                every sale.
-                            </h2>
-                            <p className="mt-4 text-[14.5px] sm:text-[15.5px] leading-relaxed text-[#334155]">
-                                Run one focused shop under your approved master category with
-                                straight product-split accounting. Adjust the sale price to preview
-                                your exact split.
-                            </p>
-
-                            <div className="mt-6">
-                                <EarningsPreviewWidget />
-                            </div>
-
-                            <div className="mt-5 flex flex-wrap gap-2">
-                                {SHOP_CAPABILITIES.map((cap) => (
-                                    <span
-                                        key={cap}
-                                        className="liquid-glass-chip inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-semibold text-[#334155]"
-                                    >
-                                        <Store className="h-3 w-3 text-[#E00D42]" />
-                                        {cap}
-                                    </span>
-                                ))}
-                            </div>
-                        </LiquidGlassCard>
-                    </div>
-                </section>
-
-                {/* SECTION 4 — DOORSTEP COMPLETION (Desktop - 7): Parcel on Customer Doorstep */}
-                <section
-                    id="delivery"
-                    className="relative flex min-h-[130vh] flex-col justify-start lg:justify-center px-5 sm:px-8 lg:px-12 pt-[42vh] pb-16 lg:py-28"
-                >
-                    <div className="mx-auto w-full max-w-[1160px]">
-                        <LiquidGlassCard
-                            flutedEdge
-                            className="max-w-[495px] p-6 sm:p-8"
-                        >
-                            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C20836]">
-                                03 / Doorstep Completion
-                            </p>
-                            <h2 className="seller-display-title mt-3 text-[clamp(2.85rem,5vw,4.35rem)] text-[#0F172A]">
-                                Delivered.
-                                <br />
-                                Verified. Settled.
-                            </h2>
-                            <p className="mt-4 text-[14.5px] sm:text-[15.5px] leading-relaxed text-[#334155]">
-                                Version-two orders complete automatically once proof of delivery and
-                                payment evidence are verified—supporting doorstep delivery, Bayan
-                                Hub self-pickup, and tracked reverse custody for returns.
-                            </p>
-
-                            <div className="mt-6">
-                                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#475569] mb-3">
-                                    Start in three steps
-                                </p>
-                                <div className="space-y-2.5">
-                                    {ONBOARDING_STEPS.map((s) => (
-                                        <div
-                                            key={s.step}
-                                            className="flex items-start gap-3.5 rounded-[18px] bg-white/62 p-3.5 border border-white/80"
-                                        >
-                                            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-white tabular-nums">
-                                                {s.step}
-                                            </span>
-                                            <div>
-                                                <h3 className="text-[13.5px] font-bold text-[#0F172A] flex items-center gap-1.5">
-                                                    {s.title}
-                                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#15803D]" />
-                                                </h3>
-                                                <p className="mt-0.5 text-[12.5px] leading-snug text-[#475569]">
-                                                    {s.detail}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </LiquidGlassCard>
-                    </div>
-                </section>
-
-                {/* SECTION 5 — FOOTER OVER PITCHED ROOF & AZURE SKY (Desktop - 8 + DAKDO Palette) */}
-                <section
-                    id="launch"
-                    className="relative flex min-h-[115vh] flex-col justify-between px-5 sm:px-8 pt-28 pb-8 sm:pb-10"
-                >
-                    <div className="mx-auto my-auto max-w-[780px] text-center">
-                        <div className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-1.5 border border-white/35 backdrop-blur-md">
-                            <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                            <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-white">
-                                Start Selling on BagooPH
-                            </span>
-                        </div>
-
-                        <h2 className="seller-display-title seller-on-sky mt-6 text-[clamp(3.6rem,8.4vw,6.8rem)]">
-                            Open your
+                    <div className="lg:col-span-5 max-w-[440px]">
+                        <h1 className="seller-display-heading text-[clamp(2.4rem,4.9vw,4.35rem)]">
+                            Run your shop.
                             <br />
-                            Bagoo shop.
-                        </h2>
+                            We handle the road.
+                        </h1>
 
-                        <p className="mx-auto mt-5 max-w-[460px] text-[15.5px] sm:text-[17px] leading-relaxed text-white/95 drop-shadow-[0_2px_12px_rgba(15,42,72,0.3)]">
-                            Register your shop in minutes and hand off your first parcel from your
-                            doorstep.
+                        <p className="mt-4 sm:mt-5 max-w-[390px] text-[15px] sm:text-[17px] leading-[1.6] text-[#4A5362]">
+                            One verified BagooPH storefront with doorstep rider pickup and tracked
+                            hub delivery across the Philippines.
                         </p>
 
-                        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                        <div className="mt-7 sm:mt-8 flex flex-wrap items-center gap-6 sm:gap-7">
                             <a
                                 href={getDomainUrl('seller', '/register')}
-                                className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[14px] font-bold text-[#0F172A] shadow-[0_16px_36px_-12px_rgba(10,30,52,0.38)] transition hover:bg-[#F8FAFC] hover:-translate-y-0.5 active:scale-[0.98]"
+                                className="seller-cta-primary inline-flex items-center px-6 py-3 text-[14px] font-semibold"
                             >
-                                Create seller account
-                                <ArrowUpRight className="h-4 w-4 text-[#E00D42]" />
+                                Open your shop
                             </a>
                             <a
                                 href={getDomainUrl('seller', '/login')}
-                                className="liquid-glass-dock-dark inline-flex items-center gap-2 px-7 py-3.5 text-[14px] font-semibold text-white transition hover:bg-white/20"
+                                className="seller-link-quiet text-[14px] font-semibold"
                             >
-                                Merchant sign in
+                                Sign in
+                            </a>
+                        </div>
+                    </div>
+                </section>
+
+                {/* BEAT 4 (Desktop - 5): Zoom Down Road into Open Rear Truck & Smiling Courier */}
+                <section
+                    id="pickup"
+                    className="relative grid min-h-[100dvh] lg:min-h-[118dvh] grid-cols-1 lg:grid-cols-12 items-end lg:items-center px-6 sm:px-10 lg:px-14 pt-[45dvh] pb-14 lg:py-24 mx-auto max-w-[1320px]"
+                >
+                    <div className="lg:col-span-5 max-w-[420px]">
+                        <h2 className="seller-display-heading text-[clamp(2.15rem,4.1vw,3.6rem)]">
+                            Hand off at your doorstep.
+                        </h2>
+
+                        <p className="mt-3.5 sm:mt-4 max-w-[385px] text-[15px] sm:text-[16.5px] leading-[1.6] text-[#3B4452]">
+                            Confirm the order, print one A6 barcode waybill, and let an assigned
+                            rider scan it at your door.
+                        </p>
+
+                        <p className="mt-4 sm:mt-5 max-w-[385px] border-t border-[#14171F]/14 pt-3.5 sm:pt-4 text-[13.5px] sm:text-[14px] leading-[1.55] text-[#525B6B]">
+                            Every parcel moves under scanned custody from your pickup address
+                            through regional Bayan and Mother Hubs.
+                        </p>
+                    </div>
+                </section>
+
+                {/* BEAT 5 (Desktop - 6): Zoom into Branded Kraft Parcel — Clear Seller Economics */}
+                <section
+                    id="earnings"
+                    className="relative grid min-h-[100dvh] lg:min-h-[118dvh] grid-cols-1 lg:grid-cols-12 items-end lg:items-center px-6 sm:px-10 lg:px-14 pt-[45dvh] pb-14 lg:py-24 mx-auto max-w-[1320px]"
+                >
+                    <div className="lg:col-span-5 max-w-[420px]">
+                        <h2 className="seller-display-heading text-[clamp(2.15rem,4.1vw,3.6rem)]">
+                            Keep 90% of every item sold.
+                        </h2>
+
+                        <p className="mt-3.5 sm:mt-4 max-w-[380px] text-[15px] sm:text-[16.5px] leading-[1.6] text-[#3B4452]">
+                            Platform commission stays flat at 10% of product sales, with shipping
+                            and handling always accounted separately.
+                        </p>
+
+                        <div className="mt-6 sm:mt-7 grid max-w-[380px] grid-cols-2 gap-5 border-t border-[#14171F]/14 pt-4 sm:pt-5">
+                            <div>
+                                <p className="seller-display-heading text-[24px] sm:text-[28px] tabular-nums">
+                                    90%
+                                </p>
+                                <p className="mt-1 text-[13px] sm:text-[13.5px] text-[#525B6B]">
+                                    Seller product share
+                                </p>
+                            </div>
+                            <div>
+                                <p className="seller-display-heading text-[22px] sm:text-[28px] whitespace-nowrap">
+                                    COD &amp; Wallet
+                                </p>
+                                <p className="mt-1 text-[13px] sm:text-[13.5px] text-[#525B6B]">
+                                    Supported nationwide
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                {/* BEAT 6 (Desktop - 7): Branded Parcel on Sunlit Doorstep — Verified Completion */}
+                <section
+                    id="delivery"
+                    className="relative grid min-h-[100dvh] lg:min-h-[118dvh] grid-cols-1 lg:grid-cols-12 items-end lg:items-center px-6 sm:px-10 lg:px-14 pt-[45dvh] pb-14 lg:py-24 mx-auto max-w-[1320px]"
+                >
+                    <div className="lg:col-span-5 max-w-[420px]">
+                        <h2 className="seller-display-heading text-[clamp(2.15rem,4.1vw,3.6rem)]">
+                            Verified at the buyer&apos;s door.
+                        </h2>
+
+                        <p className="mt-3.5 sm:mt-4 max-w-[385px] text-[15px] sm:text-[16.5px] leading-[1.6] text-[#3B4452]">
+                            Once delivery proof and payment are confirmed at the doorstep or a Bayan
+                            Hub counter, your order settles automatically.
+                        </p>
+
+                        <p className="mt-4 sm:mt-5 max-w-[385px] border-t border-[#14171F]/14 pt-3.5 sm:pt-4 text-[13.5px] sm:text-[14px] leading-[1.55] text-[#525B6B]">
+                            Register one shop in your category, submit your ID and business permit
+                            for review, and ship once approved.
+                        </p>
+                    </div>
+                </section>
+
+                {/* BEAT 7 (Desktop - 8): Continuous Upward Tilt Over Pitched Roof Into Azure Sky */}
+                <section
+                    id="launch"
+                    className="relative flex min-h-[100dvh] flex-col justify-between pt-28 sm:pt-32 lg:pt-28"
+                >
+                    <div className="mx-auto max-w-[680px] px-6 sm:px-10 text-center">
+                        <h2 className="seller-display-heading seller-on-sky text-[clamp(2.25rem,5.1vw,4.35rem)]">
+                            Ready to open your shop?
+                        </h2>
+
+                        <p className="mx-auto mt-4 sm:mt-5 max-w-[440px] text-[15px] sm:text-[17px] leading-[1.6] text-white/95 drop-shadow-[0_2px_12px_rgba(18,52,92,0.28)]">
+                            Set your pickup address, complete verification, and ship your first
+                            order from your door.
+                        </p>
+
+                        <div className="mt-7 sm:mt-9 flex flex-wrap items-center justify-center gap-6">
+                            <a
+                                href={getDomainUrl('seller', '/register')}
+                                className="inline-flex items-center rounded-full bg-white px-7 py-3.5 text-[14px] font-semibold text-[#14171F] shadow-[0_10px_28px_-10px_rgba(12,38,68,0.32)] transition-colors hover:bg-[#F6F4EF] active:scale-[0.97]"
+                            >
+                                Create seller account
+                            </a>
+                            <a
+                                href={getDomainUrl('seller', '/login')}
+                                className="text-[14px] font-semibold text-white underline underline-offset-4 decoration-white/60 hover:decoration-white transition-colors"
+                            >
+                                Sign in
                             </a>
                         </div>
                     </div>
 
-                    {/* Minimal Floating Liquid-Glass Ecosystem Footer Dock with Subtle Fluted Sheen */}
-                    <footer className="relative mx-auto mt-20 w-full max-w-[920px] overflow-hidden liquid-glass-dock-dark px-5 py-3.5 text-white">
-                        <div
-                            aria-hidden="true"
-                            className="fluted-footer-rail pointer-events-none absolute inset-0 opacity-40"
-                        />
-                        <div className="relative flex flex-col sm:flex-row items-center justify-between gap-3.5 text-[12.5px]">
+                    <footer
+                        className="mt-auto w-full px-6 sm:px-10 lg:px-14 pt-16 pb-7 sm:pb-8 text-white"
+                        style={{
+                            background:
+                                'linear-gradient(180deg, rgba(20, 23, 31, 0) 0%, rgba(20, 23, 31, 0.56) 52%, rgba(20, 23, 31, 0.88) 100%)',
+                        }}
+                    >
+                        <div className="mx-auto max-w-[1200px] border-t border-white/20 pt-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px]">
                             <div className="flex items-center gap-2.5">
-                                <BagooLogo className="h-5 w-5" rounded="rounded-[6px]" />
-                                <span className="font-bold tracking-tight text-white">
+                                <BagooLogo className="h-5 w-5" rounded="rounded-[5px]" />
+                                <span className="font-semibold tracking-tight text-white">
                                     BagooPH Seller
                                 </span>
-                                <span className="text-white/45">/</span>
-                                <span className="text-white/80">
-                                    © 2026 BagooPH
-                                </span>
+                                <span className="text-white/40">/</span>
+                                <span className="text-white/80">© 2026 BagooPH</span>
                             </div>
-
-                            <div className="flex flex-wrap items-center justify-center gap-5 font-medium text-white/90">
-                                <a
-                                    href={getDomainUrl('buyer', '/')}
-                                    className="hover:text-white transition"
-                                >
+                            <div className="flex flex-wrap items-center justify-center gap-6 font-medium text-white/85">
+                                <a href={getDomainUrl('buyer', '/')} className="hover:text-white transition-colors">
                                     Marketplace
                                 </a>
-                                <a
-                                    href={getDomainUrl('courier', '/')}
-                                    className="hover:text-white transition"
-                                >
+                                <a href={getDomainUrl('courier', '/')} className="hover:text-white transition-colors">
                                     Courier
                                 </a>
-                                <a
-                                    href={getDomainUrl('hub', '/')}
-                                    className="hover:text-white transition"
-                                >
+                                <a href={getDomainUrl('hub', '/')} className="hover:text-white transition-colors">
                                     Logistics
                                 </a>
-                                <a
-                                    href={getDomainUrl('admin', '/')}
-                                    className="hover:text-white transition"
-                                >
+                                <a href={getDomainUrl('admin', '/')} className="hover:text-white transition-colors">
                                     Admin
                                 </a>
                             </div>
