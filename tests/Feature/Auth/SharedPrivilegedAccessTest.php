@@ -39,7 +39,7 @@ class SharedPrivilegedAccessTest extends TestCase
         foreach (['/my-orders/', '/buyer/orders/'] as $prefix) {
             $this->get('http://localhost'.$prefix.$order->id)->assertForbidden();
         }
-        $this->get('http://localhost/overview')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('http://localhost/')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('auth.user.logisticsCompany', null)
             ->where('auth.user.activeHub', null)
             ->where('auth.user.allHubs', [])

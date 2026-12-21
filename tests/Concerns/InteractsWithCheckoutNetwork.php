@@ -6,6 +6,7 @@ use App\Models\LogisticsCompany;
 use App\Models\LogisticsHub;
 use App\Models\Shop;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 trait InteractsWithCheckoutNetwork
 {
@@ -18,7 +19,26 @@ trait InteractsWithCheckoutNetwork
             'slug' => 'bagoo-checkout-network', 'code' => 'CHECKOUT', 'status' => 'active', 'is_active' => true,
         ]);
 
-        $cities = [$shop->city => $originProvince] + $destinations;
+        $normalize = static fn (string $value): string => (string) Str::of(Str::ascii($value))
+            ->lower()
+            ->replaceMatches('/[^a-z0-9]+/', ' ')
+            ->squish();
+        $cityKey = static fn (string $place): string => (string) preg_replace(
+            '/^(?:city|municipality) of | (?:city|municipality)$/',
+            '',
+            $normalize(Str::before($place, ','))
+        );
+
+        $cities = [];
+        $seen = [];
+        foreach ([$shop->city => $originProvince] + $destinations as $city => $province) {
+            $dedupeKey = $normalize($province).'|'.$cityKey((string) $city);
+            if (isset($seen[$dedupeKey])) {
+                continue;
+            }
+            $seen[$dedupeKey] = true;
+            $cities[$city] = $province;
+        }
         foreach (array_values(array_unique(array_values($cities))) as $index => $province) {
             LogisticsHub::create([
                 'logistics_company_id' => $company->id, 'name' => $province.' Mother Hub', 'code' => 'CHECKOUT-MH-'.$index,

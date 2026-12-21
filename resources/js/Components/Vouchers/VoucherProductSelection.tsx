@@ -34,7 +34,7 @@ export default function VoucherProductSelection({ scope, ids, initialProducts = 
                 const rows = response.data?.products;
                 if (!rows || !Array.isArray(rows.data) || !Number.isInteger(rows.last_page)) throw new Error('Invalid product response');
                 setProducts(rows);
-                const nextKnown = { ...known, ...Object.fromEntries(rows.data.map((product: VoucherProduct) => [product.id, product])) };
+                const nextKnown: Record<number, VoucherProduct> = { ...known, ...Object.fromEntries(rows.data.map((product: VoucherProduct) => [product.id, product])) };
                 setKnown(nextKnown);
                 onProductsChange?.(ids.map(id => nextKnown[id]).filter((item): item is VoucherProduct => Boolean(item)));
             }).catch(error => {

@@ -310,8 +310,8 @@ export type HubPlace = {
     name: string;
     code?: string;
     tier?: string;
-    city_municipality?: string;
-    province?: string;
+    city_municipality?: string | null;
+    province?: string | null;
     address?: string;
     latitude?: number | null;
     longitude?: number | null;

@@ -32,6 +32,7 @@ class ChallengerM1StressTest extends TestCase
             'user_id' => $seller->id,
             'name' => 'Mega Boutique',
             'slug' => 'mega-boutique',
+            'city' => 'Manila',
             'status' => 'active',
         ]);
         $category = Category::create(['name' => 'Footwear', 'slug' => 'footwear', 'parent_id' => $shop->root_category_id]);
@@ -157,7 +158,7 @@ class ChallengerM1StressTest extends TestCase
     public function test_standard_product_without_variants(): void
     {
         $seller = User::factory()->create(['role' => 'seller', 'status' => 'active', 'kyc_status' => 'approved']);
-        $shop = Shop::factory()->approved()->create(['user_id' => $seller->id, 'name' => 'Book Shop', 'slug' => 'book-shop', 'status' => 'active']);
+        $shop = Shop::factory()->approved()->create(['user_id' => $seller->id, 'name' => 'Book Shop', 'slug' => 'book-shop', 'city' => 'Manila', 'status' => 'active']);
         $category = Category::create(['name' => 'Books', 'slug' => 'books', 'parent_id' => $shop->root_category_id]);
 
         $product = Product::create([

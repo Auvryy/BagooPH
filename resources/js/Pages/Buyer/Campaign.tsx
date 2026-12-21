@@ -57,7 +57,7 @@ function Countdown({ campaign, serverNow }: { campaign: CampaignSummary; serverN
     useEffect(() => {
         if (left === 0 && campaign.status !== 'ended' && !reloaded.current) {
             reloaded.current = true;
-            router.reload({ preserveScroll: true });
+            router.reload();
         }
     }, [left, campaign.status]);
     if (campaign.status === 'ended') return <p className="text-sm font-medium text-ink-600">This event has ended</p>;

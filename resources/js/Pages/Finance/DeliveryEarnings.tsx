@@ -23,7 +23,7 @@ export default function DeliveryEarnings({ summary, entries }: Props) {
                     </div>
                     <div className="p-5 sm:p-6">
                         <p className="text-[13px] text-ink-600">Awaiting COD handover</p>
-                        <p className={`mt-1 text-[28px] font-bold leading-9 tabular-nums ${summary.pending_cents > 0 ? 'text-warning' : 'text-ink-900'}`}>{money(summary.pending_cents)}</p>
+                        <p className={`mt-1 text-[28px] font-bold leading-9 tabular-nums ${Number(summary.pending_cents) > 0 ? 'text-warning' : 'text-ink-900'}`}>{money(summary.pending_cents)}</p>
                     </div>
                 </div>
 
