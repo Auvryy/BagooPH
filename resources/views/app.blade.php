@@ -67,9 +67,9 @@
         <!-- Favicon -->
         <link rel="icon" type="image/svg+xml" href="/bagoo.svg">
 
-        <!-- Font: Plus Jakarta Sans across every BagooPH interface -->
+        <!-- Font: Plus Jakarta Sans across every BagooPH interface (+ Barlow Condensed for Seller Landing display headlines) -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800|barlow-condensed:700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @routes

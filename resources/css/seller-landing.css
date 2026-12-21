@@ -1,0 +1,242 @@
+/*
+ * Scoped styles for BagooPH Seller Landing Page.
+ * Uses explicit borders and radii to avoid global !important slate-border and 8px radius rules in app.css.
+ */
+
+.seller-landing-root {
+    position: relative;
+    min-height: 100vh;
+    overflow-x: clip;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #0f172a;
+    background: #eef4fa;
+}
+
+.seller-display-title {
+    font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    line-height: 0.92;
+    text-transform: uppercase;
+    font-feature-settings: normal;
+}
+
+/* Override app.css base heading color cleanly wherever white editorial type sits over azure sky */
+.seller-landing-root h1.seller-on-sky,
+.seller-landing-root h2.seller-on-sky,
+.seller-landing-root h3.seller-on-sky {
+    color: #ffffff;
+    text-shadow: 0 10px 32px rgba(24, 62, 102, 0.22);
+}
+
+/* Apple / iOS-grade Liquid Glass Panel */
+.liquid-glass-card {
+    position: relative;
+    background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(248, 251, 255, 0.56) 55%,
+        rgba(255, 255, 255, 0.66) 100%
+    );
+    backdrop-filter: blur(26px) saturate(185%);
+    -webkit-backdrop-filter: blur(26px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.84);
+    border-radius: 28px;
+    box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+        0 20px 54px -20px rgba(15, 23, 42, 0.14),
+        0 6px 18px -6px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+}
+
+/* Light frosted pill chrome */
+.liquid-glass-pill {
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.82) 0%,
+        rgba(255, 255, 255, 0.58) 100%
+    );
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 9999px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        0 8px 24px -10px rgba(15, 23, 42, 0.12);
+}
+
+/* Compact frosted stat pill / feature chip */
+.liquid-glass-chip {
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(18px) saturate(175%);
+    -webkit-backdrop-filter: blur(18px) saturate(175%);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 9999px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Floating top nav dock over azure sky footer */
+.liquid-glass-dock-dark {
+    background: linear-gradient(
+        180deg,
+        rgba(22, 46, 74, 0.42) 0%,
+        rgba(15, 31, 52, 0.34) 100%
+    );
+    backdrop-filter: blur(26px) saturate(195%);
+    -webkit-backdrop-filter: blur(26px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 9999px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        0 18px 42px -18px rgba(10, 28, 48, 0.45);
+}
+
+/* Vertical fluted / ribbed optical glass refraction strip (inspired by reference 8) */
+.fluted-glass-strip {
+    background-image: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.44) 0px,
+        rgba(255, 255, 255, 0.10) 5px,
+        rgba(148, 178, 212, 0.14) 8px,
+        rgba(255, 255, 255, 0.48) 12px
+    );
+    backdrop-filter: blur(14px) saturate(190%);
+    -webkit-backdrop-filter: blur(14px) saturate(190%);
+    border-right: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+/* Trailing vertical fluted glass curtain edge locked behind intro truck wipe */
+.fluted-wipe-edge {
+    width: 112px;
+    background-image:
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.0) 0%,
+            rgba(255, 255, 255, 0.46) 46%,
+            rgba(224, 13, 66, 0.14) 76%,
+            rgba(255, 255, 255, 0.96) 100%
+        ),
+        repeating-linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.50) 0px,
+            rgba(216, 232, 248, 0.14) 5px,
+            rgba(15, 23, 42, 0.06) 9px,
+            rgba(255, 255, 255, 0.55) 14px
+        );
+    backdrop-filter: blur(16px) saturate(210%);
+    -webkit-backdrop-filter: blur(16px) saturate(210%);
+    box-shadow:
+        -12px 0 36px -8px rgba(15, 23, 42, 0.12),
+        inset -2px 0 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Crisp footer fluted dock accent bands (subtle translucent optical sheen) */
+.fluted-footer-rail {
+    background-image: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.11) 0px,
+        rgba(255, 255, 255, 0.02) 10px,
+        rgba(255, 255, 255, 0.08) 18px
+    );
+}
+
+/* Crimson brand pill CTA with tactile liquid specular highlight */
+.seller-cta-crimson {
+    background: linear-gradient(180deg, #ef1a50 0%, #e00d42 52%, #c20836 100%);
+    color: #ffffff;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        0 12px 28px -10px rgba(224, 13, 66, 0.52);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.seller-cta-crimson:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 16px 32px -10px rgba(224, 13, 66, 0.62);
+}
+
+.seller-cta-crimson:active {
+    transform: translateY(0px) scale(0.985);
+}
+
+/* Custom minimalist range slider for the 90/10 Earnings Preview widget */
+.seller-range-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 9999px;
+    outline: none;
+    cursor: pointer;
+}
+
+.seller-range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 3px solid #e00d42;
+    box-shadow: 0 4px 14px rgba(224, 13, 66, 0.32), 0 1px 3px rgba(15, 23, 42, 0.2);
+    cursor: grab;
+    transition: transform 0.15s ease;
+}
+
+.seller-range-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+}
+
+.seller-range-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 3px solid #e00d42;
+    box-shadow: 0 4px 14px rgba(224, 13, 66, 0.32), 0 1px 3px rgba(15, 23, 42, 0.2);
+    cursor: grab;
+}
+
+/* Subtle intro loading bar sweep */
+@keyframes seller-intro-bar {
+    0% { transform: scaleX(0.08); opacity: 0.7; }
+    100% { transform: scaleX(1); opacity: 1; }
+}
+
+.seller-intro-bar-fill {
+    transform-origin: left center;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Respect reduced motion users gracefully */
+@media (prefers-reduced-motion: reduce) {
+    .seller-cta-crimson,
+    .seller-intro-bar-fill {
+        transition: none;
+    }
+}
+
+/* Mobile-only frosted liquid-glass surface behind hero editorial copy so it never clashes with the 3D truck */
+@media (max-width: 1023px) {
+    .mobile-hero-glass {
+        background: linear-gradient(
+            150deg,
+            rgba(255, 255, 255, 0.84) 0%,
+            rgba(248, 251, 255, 0.72) 100%
+        );
+        backdrop-filter: blur(24px) saturate(185%);
+        -webkit-backdrop-filter: blur(24px) saturate(185%);
+        border: 1px solid rgba(255, 255, 255, 0.88);
+        border-radius: 28px;
+        padding: 1.35rem;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            0 18px 46px -18px rgba(15, 23, 42, 0.18);
+    }
+}
