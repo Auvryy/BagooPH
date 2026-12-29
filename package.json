@@ -29,6 +29,8 @@
         "vite": "^6.1.0"
     },
     "dependencies": {
+        "@fontsource/instrument-serif": "^6.0.0",
+        "@fontsource/plus-jakarta-sans": "^5.3.1",
         "@types/jsbarcode": "^3.11.4",
         "@types/three": "^0.185.4",
         "@zxing/library": "^0.23.0",
