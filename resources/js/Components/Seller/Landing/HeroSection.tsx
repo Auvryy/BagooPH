@@ -69,11 +69,11 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
             data-section="hero"
             className="relative flex items-center overflow-x-clip bg-white pt-24 pb-20 sm:pt-28 sm:pb-24 lg:min-h-[68dvh] lg:pt-24 lg:pb-28"
         >
-            {/* Single responsive liquid-glass ribbon — clears all center nav links on desktop and keeps mobile text crisp on #FFFFFF */}
+            {/* Single responsive liquid-glass ribbon — clears all center nav links on desktop and flows gently past the hero fold behind the peeking dashboard */}
             <div
                 ref={waveLayerRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute right-0 top-0 z-0 h-[310px] w-[72%] overflow-hidden will-change-transform lg:inset-y-0 lg:h-auto lg:w-[48%] xl:w-[46%]"
+                className="pointer-events-none absolute right-0 top-0 z-0 h-[310px] w-[72%] overflow-hidden will-change-transform lg:top-0 lg:-bottom-44 lg:h-auto lg:w-[48%] xl:-bottom-52 xl:w-[46%]"
             >
                 <LiquidGlassCanvas
                     mode="hero-right"
@@ -85,7 +85,7 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
                         className="absolute inset-0"
                         style={{
                             background:
-                                'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 58%, rgba(255,255,255,0.62) 76%, rgba(255,255,255,1) 90%, rgba(255,255,255,1) 100%)',
+                                'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 56%, rgba(255,255,255,0.42) 74%, rgba(255,255,255,0.88) 86%, rgba(255,255,255,1) 93%, rgba(255,255,255,1) 100%)',
                         }}
                     />
                 ) : (
