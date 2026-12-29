@@ -51,21 +51,21 @@ case "$cmd" in
     dependency_cache="/var/www/html/storage/framework/cache"
     docker compose stop scheduler
     docker compose build app
-    docker compose run --rm --no-deps -e "COMPOSER_CACHE_DIR=$dependency_cache/composer" app composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
-    docker compose run --rm --no-deps app npm ci --cache "$dependency_cache/npm" --prefer-offline
-    docker compose run --rm --no-deps -e "NODE_OPTIONS=${NODE_OPTIONS:---max-old-space-size=1024}" app npm run build
+    docker compose run -T --rm --no-deps -e "COMPOSER_CACHE_DIR=$dependency_cache/composer" app composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+    docker compose run -T --rm --no-deps app npm ci --cache "$dependency_cache/npm" --prefer-offline
+    docker compose run -T --rm --no-deps -e "NODE_OPTIONS=${NODE_OPTIONS:---max-old-space-size=1024}" app npm run build
     docker compose up -d db
     docker compose up -d app web
-    docker compose exec app php artisan migrate --force
-    docker compose exec app php artisan optimize:clear
-    docker compose exec app php artisan config:cache
-    docker compose exec app php artisan view:cache
+    docker compose exec -T app php artisan migrate --force
+    docker compose exec -T app php artisan optimize:clear
+    docker compose exec -T app php artisan config:cache
+    docker compose exec -T app php artisan view:cache
     docker compose up -d --no-deps scheduler
     echo "Deployment checks passed. Frontend assets, Laravel caches and the scheduler are ready."
     ;;
   verify)
-    docker compose exec app sh -lc 'test -f public/build/manifest.json || { echo "Missing public/build/manifest.json. Run ./bagoo.sh deploy." >&2; exit 1; }'
-    docker compose exec app php artisan migrate:status --no-ansi --pending=1
+    docker compose exec -T app sh -lc 'test -f public/build/manifest.json || { echo "Missing public/build/manifest.json. Run ./bagoo.sh deploy." >&2; exit 1; }'
+    docker compose exec -T app php artisan migrate:status --no-ansi --pending=1
     if [ -z "$(docker compose ps --status running -q scheduler)" ]; then
       echo "The scheduler is not running. Run ./bagoo.sh deploy before verifying." >&2
       exit 1

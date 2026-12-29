@@ -105,3 +105,16 @@ test('verify fails before checking migrations if assets are missing', () => {
     assert.ok(!result.calls.some(args => args.includes('migrate:status')));
     assert.ok(!result.stdout.includes('Deployment verification passed'));
 });
+
+test('deploy and verify disable TTY allocation for non-interactive SSH runs', () => {
+    for (const command of ['deploy', 'verify']) {
+        const result = runHelper(command);
+        assert.equal(result.status, 0);
+        const interactiveCalls = result.calls.filter(args => {
+            if (args[0] !== 'compose') return false;
+            if (args[1] !== 'exec' && args[1] !== 'run') return false;
+            return !args.includes('-T');
+        });
+        assert.deepEqual(interactiveCalls, [], `${command} must pass -T to every docker compose exec/run call`);
+    }
+});

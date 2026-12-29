@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -124,3 +124,58 @@ jobs:
 
       - name: Run PHPUnit shard
         run: php -d memory_limit=1G artisan test --no-ansi -c phpunit.shard.xml
+
+  deploy:
+    name: Deploy to Azure VM
+    needs: [frontend, backend]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+      VM_USER: ${{ secrets.VM_USER }}
+      VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+      VM_DEPLOY_DIR: ${{ secrets.VM_DEPLOY_DIR }}
+      DEPLOY_NODE_OPTIONS: ${{ vars.DEPLOY_NODE_OPTIONS }}
+    steps:
+      - name: Deploy over SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${VM_HOST}" || -z "${VM_USER}" || -z "${VM_SSH_KEY}" ]]; then
+            echo "::warning::Skipping VM deploy: configure VM_HOST, VM_USER, and VM_SSH_KEY repository secrets to enable auto-deploy."
+            exit 0
+          fi
+
+          DEPLOY_DIR="${VM_DEPLOY_DIR:-~/BagooPH}"
+          KEY_FILE="$(mktemp)"
+          trap 'rm -f "$KEY_FILE"' EXIT
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${VM_SSH_KEY}" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          ssh-keyscan -H "${VM_HOST}" >> ~/.ssh/known_hosts 2>/dev/null
+
+          ssh -i "$KEY_FILE" -o BatchMode=yes -o ConnectTimeout=15 "${VM_USER}@${VM_HOST}" bash -s -- "$DEPLOY_DIR" "${DEPLOY_NODE_OPTIONS:-}" <<'REMOTE'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          NODE_OPTS="$2"
+          case "$DEPLOY_DIR" in
+            "~") DEPLOY_DIR="$HOME" ;;
+            "~/"*) DEPLOY_DIR="$HOME/${DEPLOY_DIR#~/}" ;;
+          esac
+          cd "$DEPLOY_DIR"
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          if [[ -n "$NODE_OPTS" ]]; then
+            NODE_OPTIONS="$NODE_OPTS" ./bagoo.sh deploy
+          else
+            ./bagoo.sh deploy
+          fi
+          ./bagoo.sh verify
+          docker image prune -f
+          docker builder prune -f --filter "until=168h"
+          REMOTE
