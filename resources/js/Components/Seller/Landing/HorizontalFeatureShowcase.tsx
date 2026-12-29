@@ -168,14 +168,14 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
         <section
             id="features"
             data-section="features"
-            className="relative scroll-mt-20 bg-white border-t border-[#141418]/[0.07]"
+            className="relative scroll-mt-20 bg-[#0A0C12] border-t border-white/[0.08]"
         >
             {desktopScrollPin ? (
                 <div ref={outerRef} className="relative" style={{ height: '270dvh' }}>
-                    <div className="sticky top-0 flex h-[100dvh] flex-col justify-between overflow-hidden bg-white pt-20 pb-7">
+                    <div className="sticky top-0 flex h-[100dvh] flex-col justify-between overflow-hidden bg-[#0A0C12] pt-20 pb-7">
                         {/* Header row */}
                         <div className="mx-auto flex w-full max-w-[1360px] items-center justify-between gap-6 px-10 lg:px-14">
-                            <h2 className="seller-display-heading text-[clamp(2.15rem,3.6vw,3.2rem)] text-[#141418]">
+                            <h2 className="seller-display-heading text-[clamp(2.15rem,3.6vw,3.2rem)] text-[#F8F9FC]">
                                 Inside the <em>seller portal</em>
                             </h2>
 
@@ -185,7 +185,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                     aria-label="Previous screen"
                                     onClick={() => jumpToSlide(activeIndex - 1)}
                                     disabled={activeIndex === 0}
-                                    className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#D8D8DF] bg-white text-[#141418] transition-[background-color,opacity,transform] duration-150 hover:bg-[#F5F5F7] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-[#F8F9FC] transition-[background-color,opacity,transform] duration-150 hover:bg-white/[0.10] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
                                 >
                                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                                 </button>
@@ -194,7 +194,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                     aria-label="Next screen"
                                     onClick={() => jumpToSlide(activeIndex + 1)}
                                     disabled={activeIndex === slides.length - 1}
-                                    className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#D8D8DF] bg-white text-[#141418] transition-[background-color,opacity,transform] duration-150 hover:bg-[#F5F5F7] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-[#F8F9FC] transition-[background-color,opacity,transform] duration-150 hover:bg-white/[0.10] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
                                 >
                                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                                 </button>
@@ -212,8 +212,8 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                         key={slide.id}
                                         className="flex w-[min(56vw,700px,calc((100dvh-250px)*1.6))] shrink-0 flex-col"
                                     >
-                                        <div className="overflow-hidden rounded-[14px] border border-[#141418]/[0.10] bg-white shadow-[0_18px_44px_-24px_rgba(20,20,24,0.14)]">
-                                            <div className="aspect-[16/10] w-full overflow-hidden bg-[#F6F6F7]">
+                                        <div className="overflow-hidden rounded-[14px] border border-white/[0.12] bg-[#14161F] shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)]">
+                                            <div className="aspect-[16/10] w-full overflow-hidden bg-[#14161F]">
                                                 <img
                                                     src={slide.imageSrc}
                                                     alt={slide.imageAlt}
@@ -224,10 +224,10 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                             </div>
                                         </div>
                                         <div className="mt-3.5 max-w-[460px]">
-                                            <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-[#141418]">
+                                            <h3 className="text-[18px] font-semibold tracking-[-0.015em] text-[#F8F9FC]">
                                                 {slide.title}
                                             </h3>
-                                            <p className="mt-1 text-[14.5px] leading-[1.5] text-[#4C505C]">
+                                            <p className="mt-1 text-[14.5px] leading-[1.5] text-[#A3AAB8]">
                                                 {slide.description}
                                             </p>
                                         </div>
@@ -238,7 +238,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
 
                         {/* Progress hairline */}
                         <div className="mx-auto w-full max-w-[1360px] px-10 lg:px-14">
-                            <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#141418]/[0.09]">
+                            <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.12]">
                                 <div
                                     className="h-full rounded-full bg-[#E00D42] transition-[width] duration-100 ease-out"
                                     style={{ width: `${progressPct}%` }}
@@ -251,7 +251,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                 /* Mobile / reduced-motion horizontal snap carousel */
                 <div className="py-14 sm:py-20">
                     <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 px-5 sm:px-10">
-                        <h2 className="seller-display-heading text-[clamp(2rem,7vw,2.75rem)] text-[#141418]">
+                        <h2 className="seller-display-heading text-[clamp(2rem,7vw,2.75rem)] text-[#F8F9FC]">
                             Inside the <em>seller portal</em>
                         </h2>
                         <div className="flex items-center gap-2 shrink-0">
@@ -260,7 +260,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                 aria-label="Previous screen"
                                 onClick={() => jumpToSlide(activeIndex - 1)}
                                 disabled={activeIndex === 0}
-                                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#D8D8DF] bg-white text-[#141418] active:scale-[0.97] disabled:opacity-35"
+                                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-[#F8F9FC] active:scale-[0.97] disabled:opacity-35"
                             >
                                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -269,7 +269,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                 aria-label="Next screen"
                                 onClick={() => jumpToSlide(activeIndex + 1)}
                                 disabled={activeIndex === slides.length - 1}
-                                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#D8D8DF] bg-white text-[#141418] active:scale-[0.97] disabled:opacity-35"
+                                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-[#F8F9FC] active:scale-[0.97] disabled:opacity-35"
                             >
                                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -285,8 +285,8 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                 key={slide.id}
                                 className="w-[88vw] max-w-[520px] shrink-0 snap-start"
                             >
-                                <div className="overflow-hidden rounded-[12px] border border-[#141418]/[0.10] bg-white">
-                                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#F6F6F7]">
+                                <div className="overflow-hidden rounded-[12px] border border-white/[0.12] bg-[#14161F]">
+                                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#14161F]">
                                         <img
                                             src={slide.imageSrc}
                                             alt={slide.imageAlt}
@@ -296,10 +296,10 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                                         />
                                     </div>
                                 </div>
-                                <h3 className="mt-3 text-[16.5px] font-semibold tracking-[-0.015em] text-[#141418]">
+                                <h3 className="mt-3 text-[16.5px] font-semibold tracking-[-0.015em] text-[#F8F9FC]">
                                     {slide.title}
                                 </h3>
-                                <p className="mt-1 text-[14px] leading-[1.5] text-[#4C505C]">
+                                <p className="mt-1 text-[14px] leading-[1.5] text-[#A3AAB8]">
                                     {slide.description}
                                 </p>
                             </article>
@@ -307,7 +307,7 @@ export default function HorizontalFeatureShowcase({ slides }: HorizontalFeatureS
                     </div>
 
                     <div className="mx-auto mt-3 max-w-[1360px] px-5 sm:px-10">
-                        <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#141418]/[0.09]">
+                        <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.12]">
                             <div
                                 className="h-full rounded-full bg-[#E00D42] transition-[width] duration-150 ease-out"
                                 style={{ width: `${progressPct}%` }}

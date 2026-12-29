@@ -70,15 +70,15 @@ export default function DashboardShowcaseSection({ imageSrc }: DashboardShowcase
             ref={sectionRef}
             id="dashboard"
             data-section="dashboard"
-            className="relative z-20 scroll-mt-20 pb-20 sm:pb-24 lg:pb-28"
+            className="relative z-20 scroll-mt-40 pb-20 sm:pb-24 lg:pb-28"
         >
-            <div className="mx-auto max-w-[1160px] px-5 sm:px-8 lg:px-12 -mt-12 sm:-mt-20 lg:-mt-24">
+            <div className="mx-auto max-w-[1040px] px-5 sm:px-8 lg:px-12 -mt-8 sm:-mt-12 lg:-mt-16">
                 <div className="[perspective:1400px]">
                     <div
                         ref={frameRef}
-                        className="origin-top overflow-hidden rounded-[14px] sm:rounded-[18px] border border-[#141418]/[0.10] bg-white shadow-[0_24px_60px_-28px_rgba(20,20,24,0.18)] will-change-transform"
+                        className="origin-top overflow-hidden rounded-[14px] sm:rounded-[18px] border border-white/[0.12] bg-[#14161F] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.65)] will-change-transform"
                     >
-                        <div className="aspect-[16/10] w-full overflow-hidden bg-[#F6F6F7]">
+                        <div className="aspect-[16/10] w-full overflow-hidden bg-[#14161F]">
                             <img
                                 src={imageSrc}
                                 alt="BagooPH Seller Dashboard showing sales totals, order queue, and inventory"
@@ -90,11 +90,11 @@ export default function DashboardShowcaseSection({ imageSrc }: DashboardShowcase
                     </div>
                 </div>
 
-                <div className="mx-auto mt-12 sm:mt-16 max-w-[520px] text-center">
-                    <h2 className="seller-display-heading text-[clamp(2.2rem,4vw,3.4rem)] text-[#141418]">
+                <div className="mx-auto mt-10 sm:mt-12 max-w-[520px] text-center">
+                    <h2 className="seller-display-heading text-[clamp(2.2rem,4vw,3.4rem)] text-[#F8F9FC]">
                         Your whole shop, <em className="whitespace-nowrap">in one view</em>
                     </h2>
-                    <p className="mt-3 text-[16px] leading-[1.6] text-[#4C505C] [text-wrap:balance]">
+                    <p className="mt-3 text-[16px] leading-[1.6] text-[#A3AAB8] [text-wrap:balance]">
                         Orders, inventory, waybills, and payouts together.
                     </p>
                 </div>

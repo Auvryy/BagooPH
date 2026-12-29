@@ -4,7 +4,7 @@ import { Menu, X } from 'lucide-react';
 import BagooLogo from '@/Components/BagooLogo';
 import { getDomainUrl } from '@/utils/domain';
 
-export type NavTheme = 'transparent' | 'white' | 'water';
+export type NavTheme = 'transparent' | 'solid';
 
 interface NavSectionItem {
     id: string;
@@ -37,14 +37,11 @@ export default function SellerLandingNav({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [mobileOpen]);
 
-    const isWater = theme === 'water';
-    const isWhite = theme === 'white';
+    const isSolid = theme === 'solid';
 
-    const headerClasses = isWater
-        ? 'bg-[#0A0C12]/60 backdrop-blur-md border-b border-white/10'
-        : isWhite
-          ? 'bg-white/95 backdrop-blur-md border-b border-[#141418]/[0.08]'
-          : 'bg-transparent border-b border-transparent';
+    const headerClasses = isSolid
+        ? 'bg-[#0A0C12]/85 backdrop-blur-md border-b border-white/[0.08]'
+        : 'bg-transparent border-b border-transparent';
 
     const handleSelect = (id: string) => {
         setMobileOpen(false);
@@ -66,17 +63,9 @@ export default function SellerLandingNav({
                         className="flex items-center gap-2.5 whitespace-nowrap rounded-lg"
                     >
                         <BagooLogo className="h-[26px] w-[26px] shrink-0" rounded="rounded-[6px]" />
-                        <span
-                            className={`text-[15.5px] font-semibold tracking-[-0.02em] transition-colors duration-150 ${
-                                isWater ? 'text-white' : 'text-[#141418]'
-                            }`}
-                        >
+                        <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#F8F9FC] transition-colors duration-150">
                             Bagoo
-                            <span
-                                className={`transition-colors duration-150 ${
-                                    isWater ? 'text-white/85' : 'text-[#E00D42]'
-                                }`}
-                            >
+                            <span className="text-[#E00D42] transition-colors duration-150">
                                 PH
                             </span>
                         </span>
@@ -92,22 +81,18 @@ export default function SellerLandingNav({
                                     onClick={() => handleSelect(section.id)}
                                     className={`relative whitespace-nowrap py-2 text-[14.5px] font-medium transition-colors duration-150 ${
                                         isActive
-                                            ? isWater
-                                                ? 'text-white'
-                                                : 'text-[#141418]'
-                                            : isWater
-                                              ? 'text-white/80 hover:text-white'
-                                              : 'text-[#3F434D] hover:text-[#141418]'
+                                            ? 'text-white'
+                                            : 'text-white/75 hover:text-white'
                                     }`}
                                 >
                                     {section.label}
                                     <span
                                         aria-hidden="true"
-                                        className={`absolute inset-x-0 bottom-0.5 h-[1.5px] origin-left transition-[opacity,transform,background-color] duration-150 ${
+                                        className={`absolute inset-x-0 bottom-0.5 h-[1.5px] origin-left bg-[#E00D42] transition-[opacity,transform,background-color] duration-150 ${
                                             isActive
                                                 ? 'scale-x-100 opacity-100'
                                                 : 'scale-x-0 opacity-0'
-                                        } ${isWater ? 'bg-white' : 'bg-[#E00D42]'}`}
+                                        }`}
                                     />
                                 </button>
                             );
@@ -117,13 +102,7 @@ export default function SellerLandingNav({
                     <div className="hidden md:flex items-center gap-2.5">
                         <a
                             href={getDomainUrl('seller', '/login')}
-                            className={`inline-flex min-h-[40px] items-center rounded-[9px] px-4 text-[14px] font-medium whitespace-nowrap transition-[background-color,color] duration-150 ${
-                                isWater
-                                    ? 'bg-[#0A0C12]/65 text-white hover:bg-[#0A0C12]/85'
-                                    : isWhite
-                                      ? 'text-[#141418] hover:bg-[#F4F4F6]'
-                                      : 'bg-white/90 text-[#141418] hover:bg-white'
-                            }`}
+                            className="inline-flex min-h-[40px] items-center rounded-[9px] border border-white/20 bg-[#0A0C12]/60 px-4 text-[14px] font-medium whitespace-nowrap text-white transition-[background-color,border-color] duration-150 hover:border-white/35 hover:bg-[#0A0C12]/85"
                         >
                             Sign in
                         </a>
@@ -141,11 +120,7 @@ export default function SellerLandingNav({
                         aria-expanded={mobileOpen}
                         aria-controls="seller-mobile-drawer"
                         onClick={() => setMobileOpen((prev) => !prev)}
-                        className={`inline-flex h-11 w-11 items-center justify-center rounded-[10px] md:hidden transition-colors duration-150 ${
-                            isWater
-                                ? 'border border-white/25 bg-[#0A0C12]/55 text-white'
-                                : 'border border-[#D8D8DF] bg-white text-[#141418]'
-                        }`}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/20 bg-[#0A0C12]/65 text-white transition-colors duration-150 md:hidden"
                     >
                         {mobileOpen ? (
                             <X className="h-5 w-5" aria-hidden="true" />
@@ -167,14 +142,14 @@ export default function SellerLandingNav({
                     <button
                         type="button"
                         aria-label="Close navigation menu"
-                        className="absolute inset-0 bg-[#141418]/45 backdrop-blur-sm"
+                        className="absolute inset-0 bg-[#0A0C12]/70 backdrop-blur-sm"
                         onClick={() => setMobileOpen(false)}
                     />
-                    <div className="relative flex w-full flex-col bg-white px-5 pb-6 pt-4">
-                        <div className="flex items-center justify-between border-b border-[#141418]/[0.08] pb-3.5">
+                    <div className="relative flex w-full flex-col border-b border-white/10 bg-[#0E111A] px-5 pb-6 pt-4 text-[#F8F9FC]">
+                        <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
                             <div className="flex items-center gap-2.5">
                                 <BagooLogo className="h-[26px] w-[26px]" rounded="rounded-[6px]" />
-                                <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#141418]">
+                                <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#F8F9FC]">
                                     Bagoo<span className="text-[#E00D42]">PH</span>
                                 </span>
                             </div>
@@ -182,7 +157,7 @@ export default function SellerLandingNav({
                                 type="button"
                                 aria-label="Close menu"
                                 onClick={() => setMobileOpen(false)}
-                                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#D8D8DF] text-[#141418]"
+                                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/20 text-[#F8F9FC]"
                             >
                                 <X className="h-5 w-5" aria-hidden="true" />
                             </button>
@@ -196,8 +171,8 @@ export default function SellerLandingNav({
                                     onClick={() => handleSelect(section.id)}
                                     className={`flex min-h-[48px] items-center rounded-[10px] px-3 text-left text-[16px] font-medium transition-colors ${
                                         activeId === section.id
-                                            ? 'bg-[#FDF2F4] text-[#C20836]'
-                                            : 'text-[#141418] hover:bg-[#F5F5F7]'
+                                            ? 'bg-[#E00D42]/15 text-[#FF4D79]'
+                                            : 'text-white/90 hover:bg-white/[0.06]'
                                     }`}
                                 >
                                     {section.label}
@@ -205,7 +180,7 @@ export default function SellerLandingNav({
                             ))}
                         </div>
 
-                        <div className="mt-4 flex flex-col gap-2.5 border-t border-[#141418]/[0.08] pt-4">
+                        <div className="mt-4 flex flex-col gap-2.5 border-t border-white/10 pt-4">
                             <a
                                 href={getDomainUrl('seller', '/register')}
                                 className="seller-btn-crimson w-full whitespace-nowrap"

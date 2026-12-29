@@ -43,7 +43,7 @@ vec3 reflectedLight(vec2 point, float night) {
   float driftY = cos(q.x * 2.1 - time * 0.15) * 0.04;
 
   // Velvety off-black indigo ground (#0A0C12, never pure #000000).
-  vec3 ground = vec3(0.036, 0.044, 0.072);
+  vec3 ground = vec3(0.0392, 0.0471, 0.0706);
 
   // Broad electric royal blue core spanning upper-center down through middle.
   vec3 cobalt = vec3(0.09, 0.28, 0.88);
@@ -135,7 +135,7 @@ vec3 applyGlassEdge(vec3 color, vec2 uv, float turn, float portrait, out float e
   vec3 rim = dist / (0.0045 + 0.0022 * shine);
 
   edgeAlpha = smoothstep(-0.008, 0.014, edge);
-  vec3 baseOffBlack = vec3(0.036, 0.044, 0.072);
+  vec3 baseOffBlack = vec3(0.0392, 0.0471, 0.0706);
   color = mix(baseOffBlack, color, smoothstep(vec3(-0.009), vec3(0.012), dist));
   color += (1. - color) * exp(-rim * rim) * (shine * 0.78 + 0.09);
   color += vec3(0.14, 0.19, 0.50) * glow((edge + 0.002) / 0.024) * shine;
@@ -206,7 +206,7 @@ void main() {
   float farEdge = 0.985 - p.x + 0.24 * (0.58 - p.y)
                 + 0.042 * cos(6.8 * p.y + 1.0 - t * 0.54)
                 + 0.035 * sin(3.0 * p.y + t * 0.50);
-  vec3 outerTint = vec3(0.036, 0.044, 0.072);
+  vec3 outerTint = vec3(0.0392, 0.0471, 0.0706);
   color = mix(outerTint, color, smoothstep(-0.012, 0.028, farEdge));
   color += vec3(0.22, 0.28, 0.44) * glow(farEdge / 0.012) * (0.62 - 0.38 * cos(7. * p.y + t * 0.50));
 
@@ -214,26 +214,23 @@ void main() {
   float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
   color = clamp(color + (noise - 0.5) * 0.010, 0.0, 1.0);
 
-  // Alpha shaping for seamless blending onto #FFFFFF.
+  // Alpha shaping for seamless blending onto #0A0C12.
   float alpha = 1.0;
   if (uMaskMode > 0.5 && uMaskMode < 1.5) {
-    // Hero right-side sculpted ribbon: cut cleanly along its left curved glass edge
-    // so the center nav links sit on pure #FFFFFF, with a smooth bottom fade so no
-    // horizontal edge sits behind the peeking dashboard frame.
+    // Hero right-side sculpted ribbon: emerges seamlessly out of #0A0C12 with
+    // soft left and bottom feathering so no halo or hard edge ever appears.
     float waveCut = 0.22 + 0.055 * sin(rawUv.y * 4.6 - time * 0.50)
                          + 0.028 * cos(rawUv.y * 8.0 + time * 0.38)
                          + (1.0 - rawUv.y) * 0.16;
-    float leftFade = smoothstep(waveCut - 0.012, waveCut + 0.045, rawUv.x);
-    float rimGlow = glow((rawUv.x - waveCut - 0.015) / 0.022) * smoothstep(0.08, 0.36, rawUv.y);
-    color = mix(color, vec3(0.92, 0.94, 1.0), clamp(rimGlow * 0.42, 0.0, 0.5));
-    float bottomFade = smoothstep(0.08, 0.42, rawUv.y);
+    float leftFade = smoothstep(waveCut - 0.04, waveCut + 0.09, rawUv.x);
+    float bottomFade = smoothstep(0.06, 0.38, rawUv.y);
     alpha = leftFade * bottomFade;
   } else if (uMaskMode > 1.5) {
-    // Unified footer canvas: organic crest rises out of white right inside the
-    // SAME WebGL surface that becomes the full-bleed water-glass footer below.
+    // Unified footer canvas: organic crest wells up seamlessly out of #0A0C12
+    // inside the same WebGL surface that forms the full-bleed footer below.
     float crestY = 0.875 + 0.026 * sin(rawUv.x * 4.8 + time * 0.46)
                          + 0.013 * cos(rawUv.x * 8.6 - time * 0.34);
-    float crestFade = 1.0 - smoothstep(crestY - 0.055, crestY + 0.022, rawUv.y);
+    float crestFade = 1.0 - smoothstep(crestY - 0.14, crestY + 0.02, rawUv.y);
     float crestRim = glow((rawUv.y - (crestY - 0.008)) / 0.018);
     color += vec3(0.28, 0.34, 0.56) * crestRim * 0.28;
     alpha = crestFade;

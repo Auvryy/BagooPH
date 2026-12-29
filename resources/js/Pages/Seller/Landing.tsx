@@ -75,16 +75,20 @@ export default function Landing() {
             );
             scrollProgressRef.current = Math.min(1, Math.max(0, scrollY / docHeight));
 
+            const heroEl = document.getElementById('hero');
             const footerEl = document.getElementById('get-started');
             const featuresEl = document.getElementById('features');
             const dashboardEl = document.getElementById('dashboard');
 
-            let nextTheme: NavTheme = scrollY > 36 ? 'white' : 'transparent';
+            let nextTheme: NavTheme = 'solid';
+            if (heroEl && heroEl.getBoundingClientRect().bottom > 180) {
+                nextTheme = 'transparent';
+            }
             if (footerEl) {
                 const footerRect = footerEl.getBoundingClientRect();
-                // Switch to water-mode nav once the dark glass body reaches under the header.
+                // Stay transparent over the water-glass footer so the flowing glass shows through.
                 if (footerRect.top + Math.round(footerRect.height * 0.14) <= 72) {
-                    nextTheme = 'water';
+                    nextTheme = 'transparent';
                 }
             }
             setNavTheme(nextTheme);

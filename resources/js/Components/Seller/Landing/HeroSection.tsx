@@ -67,13 +67,13 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
         <section
             id="hero"
             data-section="hero"
-            className="relative flex items-center overflow-x-clip bg-white pt-24 pb-20 sm:pt-28 sm:pb-24 lg:min-h-[68dvh] lg:pt-24 lg:pb-28"
+            className="relative flex items-center overflow-x-clip bg-[#0A0C12] pt-28 pb-24 sm:pt-32 sm:pb-28 lg:min-h-[82dvh] lg:pt-32 lg:pb-44"
         >
-            {/* Single responsive liquid-glass ribbon — clears all center nav links on desktop and flows gently past the hero fold behind the peeking dashboard */}
+            {/* Single responsive liquid-glass ribbon — emerges seamlessly from #0A0C12 and flows gently past the hero fold behind the peeking dashboard */}
             <div
                 ref={waveLayerRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute right-0 top-0 z-0 h-[310px] w-[72%] overflow-hidden will-change-transform lg:top-0 lg:-bottom-44 lg:h-auto lg:w-[48%] xl:-bottom-52 xl:w-[46%]"
+                className="pointer-events-none absolute right-0 top-0 z-0 h-[310px] w-[72%] overflow-hidden will-change-transform lg:top-0 lg:-bottom-44 lg:h-auto lg:w-[50%] xl:-bottom-52 xl:w-[48%]"
             >
                 <LiquidGlassCanvas
                     mode="hero-right"
@@ -85,7 +85,7 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
                         className="absolute inset-0"
                         style={{
                             background:
-                                'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 56%, rgba(255,255,255,0.42) 74%, rgba(255,255,255,0.88) 86%, rgba(255,255,255,1) 93%, rgba(255,255,255,1) 100%)',
+                                'linear-gradient(180deg, rgba(10,12,18,0) 0%, rgba(10,12,18,0) 56%, rgba(10,12,18,0.45) 74%, rgba(10,12,18,0.88) 87%, rgba(10,12,18,1) 94%, rgba(10,12,18,1) 100%), linear-gradient(90deg, rgba(10,12,18,1) 0%, rgba(10,12,18,0.45) 14%, rgba(10,12,18,0) 34%)',
                         }}
                     />
                 ) : (
@@ -93,7 +93,7 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
                         className="absolute inset-0"
                         style={{
                             background:
-                                'linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.54) 56%, rgba(255,255,255,1) 96%), linear-gradient(90deg, rgba(255,255,255,1) 0%, rgba(255,255,255,0.92) 32%, rgba(255,255,255,0.18) 62%, rgba(255,255,255,0) 100%)',
+                                'linear-gradient(180deg, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.45) 58%, rgba(10,12,18,1) 96%), linear-gradient(90deg, rgba(10,12,18,1) 0%, rgba(10,12,18,0.85) 28%, rgba(10,12,18,0.15) 62%, rgba(10,12,18,0) 100%)',
                         }}
                     />
                 )}
@@ -106,7 +106,7 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
                             revealed ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
                         }`}
                     >
-                        <h1 className="seller-display-heading text-[clamp(2.7rem,5vw,4.85rem)] text-[#141418]">
+                        <h1 className="seller-display-heading text-[clamp(2.7rem,5vw,4.85rem)] text-[#F8F9FC]">
                             Sell on BagooPH
                             <br />
                             <em className="block [text-wrap:balance] sm:inline sm:whitespace-nowrap">
@@ -114,7 +114,7 @@ export default function HeroSection({ revealed, scrollRef }: HeroSectionProps) {
                             </em>
                         </h1>
 
-                        <p className="mt-5 max-w-[390px] text-[16.5px] leading-[1.6] text-[#4C505C]">
+                        <p className="mt-5 max-w-[390px] text-[16.5px] leading-[1.6] text-[#A3AAB8]">
                             One verified storefront with doorstep pickup and nationwide hub delivery.
                         </p>
 

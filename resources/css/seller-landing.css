@@ -1,5 +1,5 @@
 /*
- * BagooPH Seller Landing — Minimalist White-Mode + Seamless Liquid Glass
+ * BagooPH Seller Landing — Minimalist Dark-Mode + Seamless Liquid Glass
  * Typography: Instrument Serif (display, regular & italic) + Plus Jakarta Sans (UI/body).
  * Buttons: flat solid Bagoo crimson (#E00D42), zero gradient, zero shadow.
  */
@@ -11,13 +11,13 @@
 @import '@fontsource/plus-jakarta-sans/600.css';
 
 :root {
-    --sl-bg: #ffffff;
-    --sl-ink: #141418;
-    --sl-muted: #4c505c;
+    --sl-bg: #0a0c12;
+    --sl-ink: #f8f9fc;
+    --sl-muted: #a3aab8;
     --sl-brand: #e00d42;
     --sl-brand-hover: #c20836;
     --sl-brand-pressed: #a1052b;
-    --sl-border: #d8d8df;
+    --sl-border: rgba(255, 255, 255, 0.2);
     --sl-glass-base: #0a0c12;
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -85,7 +85,7 @@
     font-size: 14px;
 }
 
-/* Flat secondary white-surface outline button — zero box-shadow */
+/* Flat secondary dark-surface outline button — zero box-shadow */
 .seller-btn-outline {
     display: inline-flex;
     align-items: center;
@@ -94,9 +94,9 @@
     min-height: 46px;
     padding: 0 22px;
     border-radius: 10px;
-    border: 1px solid var(--sl-border);
-    background-color: #ffffff;
-    color: var(--sl-ink);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background-color: rgba(10, 12, 18, 0.65);
+    color: #f8f9fc;
     font-size: 15px;
     font-weight: 500;
     line-height: 1;
@@ -110,13 +110,13 @@
 
 @media (hover: hover) and (pointer: fine) {
     .seller-btn-outline:hover {
-        background-color: #f5f5f7;
-        border-color: #c6c6d0;
+        background-color: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.38);
     }
 }
 
 .seller-btn-outline:active {
-    background-color: #ededf1;
+    background-color: rgba(255, 255, 255, 0.14);
     transform: scale(0.97);
 }
 
@@ -130,8 +130,8 @@
     padding: 0 22px;
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.28);
-    background-color: rgba(10, 12, 18, 0.72);
-    color: #ffffff;
+    background-color: rgba(10, 12, 18, 0.65);
+    color: #f8f9fc;
     font-size: 15px;
     font-weight: 500;
     line-height: 1;
