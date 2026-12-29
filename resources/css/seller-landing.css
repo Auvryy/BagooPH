@@ -1,84 +1,215 @@
 /*
- * Scoped styles for BagooPH Seller Landing Page.
- * Refractive Editorial Minimalism: Sora geometric display + Plus Jakarta Sans body,
- * warm alabaster ground (#F6F4EF), charcoal ink (#14171F), Bagoo Crimson (#E00D42).
+ * BagooPH Seller Landing — Minimalist White-Mode + Seamless Liquid Glass
+ * Typography: Instrument Serif (display, regular & italic) + Plus Jakarta Sans (UI/body).
+ * Buttons: flat solid Bagoo crimson (#E00D42), zero gradient, zero shadow.
  */
+
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+
+:root {
+    --sl-bg: #ffffff;
+    --sl-ink: #141418;
+    --sl-muted: #4c505c;
+    --sl-brand: #e00d42;
+    --sl-brand-hover: #c20836;
+    --sl-brand-pressed: #a1052b;
+    --sl-border: #d8d8df;
+    --sl-glass-base: #0a0c12;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
 
 .seller-landing-root {
     position: relative;
     min-height: 100dvh;
     overflow-x: clip;
+    background-color: var(--sl-bg);
+    color: var(--sl-ink);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    color: #14171f;
-    background: #f6f4ef;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 .seller-display-heading {
-    font-family: 'Sora', 'Plus Jakarta Sans', system-ui, sans-serif;
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1.06;
-    color: #14171f;
-    font-feature-settings: normal;
+    font-family: 'Instrument Serif', Georgia, Cambria, 'Times New Roman', serif;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
 }
 
-/* Override app.css base heading color where crisp white display type sits over the open coastal sky */
-.seller-landing-root h1.seller-on-sky,
-.seller-landing-root h2.seller-on-sky {
+.seller-display-heading em {
+    font-style: italic;
+}
+
+/* Flat solid Bagoo crimson button — zero gradient, zero box-shadow */
+.seller-btn-crimson {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 46px;
+    padding: 0 24px;
+    border-radius: 10px;
+    border: none;
+    background-color: var(--sl-brand);
     color: #ffffff;
-    text-shadow: 0 6px 24px rgba(18, 52, 92, 0.22);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.005em;
+    box-shadow: none;
+    transition:
+        background-color 160ms var(--ease-out),
+        transform 140ms var(--ease-out);
 }
 
-/* Crisp solid Bagoo Crimson primary button (colour transition only, no artificial lift/glow) */
-.seller-cta-primary {
-    background-color: #e00d42;
-    color: #ffffff;
-    border-radius: 9999px;
-    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 100ms ease;
+@media (hover: hover) and (pointer: fine) {
+    .seller-btn-crimson:hover {
+        background-color: var(--sl-brand-hover);
+    }
 }
 
-.seller-cta-primary:hover {
-    background-color: #b80935;
-}
-
-.seller-cta-primary:active {
+.seller-btn-crimson:active {
+    background-color: var(--sl-brand-pressed);
     transform: scale(0.97);
 }
 
-/* Understated editorial text link with clean underline draw on hover */
-.seller-link-quiet {
-    position: relative;
-    color: #14171f;
-    transition: color 180ms ease;
+.seller-btn-crimson.seller-btn-sm {
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 9px;
+    font-size: 14px;
 }
 
-.seller-link-quiet::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -2px;
-    height: 1.5px;
-    background-color: currentColor;
-    transform: scaleX(0.35);
-    transform-origin: left center;
-    opacity: 0.45;
-    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms ease;
+/* Flat secondary white-surface outline button — zero box-shadow */
+.seller-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 46px;
+    padding: 0 22px;
+    border-radius: 10px;
+    border: 1px solid var(--sl-border);
+    background-color: #ffffff;
+    color: var(--sl-ink);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.005em;
+    box-shadow: none;
+    transition:
+        background-color 160ms var(--ease-out),
+        border-color 160ms var(--ease-out),
+        transform 140ms var(--ease-out);
 }
 
-.seller-link-quiet:hover {
-    color: #b80935;
+@media (hover: hover) and (pointer: fine) {
+    .seller-btn-outline:hover {
+        background-color: #f5f5f7;
+        border-color: #c6c6d0;
+    }
 }
 
-.seller-link-quiet:hover::after {
-    transform: scaleX(1);
-    opacity: 1;
+.seller-btn-outline:active {
+    background-color: #ededf1;
+    transform: scale(0.97);
+}
+
+/* Flat dark-glass secondary button strictly over the water-glass footer */
+.seller-btn-glass-dark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 46px;
+    padding: 0 22px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background-color: rgba(10, 12, 18, 0.72);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow: none;
+    transition:
+        background-color 160ms var(--ease-out),
+        border-color 160ms var(--ease-out),
+        transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .seller-btn-glass-dark:hover {
+        background-color: rgba(10, 12, 18, 0.88);
+        border-color: rgba(255, 255, 255, 0.48);
+    }
+}
+
+.seller-btn-glass-dark:active {
+    transform: scale(0.97);
+}
+
+.seller-landing-root :is(a, button):focus-visible {
+    outline: 2px solid var(--sl-brand);
+    outline-offset: 2px;
+}
+
+/* Top-to-bottom liquid-glass flush transition on initial load */
+.seller-loader-curtain {
+    clip-path: inset(0% 0% 0% 0%);
+    transform: translate3d(0, 0, 0);
+    transition:
+        clip-path 780ms var(--ease-in-out),
+        transform 780ms var(--ease-in-out),
+        opacity 180ms ease 600ms;
+    will-change: clip-path, transform;
+}
+
+.seller-loader-flushing {
+    clip-path: inset(100% 0% 0% 0%);
+    transform: translate3d(0, 4%, 0);
+    opacity: 0;
+}
+
+/* Seamless CSS fallbacks when WebGL2 is unavailable */
+.seller-liquid-canvas[data-live] {
+    background: transparent;
+}
+
+.seller-liquid-fallback-full:not([data-live]),
+.seller-liquid-fallback-footer:not([data-live]) {
+    background:
+        radial-gradient(ellipse 38% 58% at 28% 62%, rgba(168, 85, 247, 0.86), transparent 68%),
+        radial-gradient(ellipse 36% 62% at 68% 58%, rgba(249, 190, 134, 0.88), transparent 65%),
+        radial-gradient(ellipse 42% 68% at 46% 44%, rgba(37, 99, 235, 0.94), transparent 72%),
+        linear-gradient(180deg, #0a0c12 0%, #0d1532 52%, #0a0c12 100%);
+}
+
+.seller-liquid-fallback-footer:not([data-live]) {
+    mask-image: linear-gradient(180deg, transparent 0%, #fff 16%, #fff 100%);
+}
+
+.seller-liquid-fallback-hero:not([data-live]) {
+    background:
+        radial-gradient(ellipse 52% 60% at 72% 48%, rgba(249, 190, 134, 0.82), transparent 62%),
+        radial-gradient(ellipse 48% 56% at 48% 62%, rgba(168, 85, 247, 0.80), transparent 66%),
+        radial-gradient(ellipse 62% 72% at 66% 40%, rgba(37, 99, 235, 0.92), transparent 70%),
+        #0a0c12;
+    mask-image:
+        linear-gradient(90deg, transparent 0%, #fff 30%, #fff 100%),
+        linear-gradient(0deg, transparent 8%, #fff 40%);
+    mask-composite: intersect;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .seller-cta-primary,
-    .seller-link-quiet,
-    .seller-link-quiet::after {
+    .seller-btn-crimson,
+    .seller-btn-outline,
+    .seller-btn-glass-dark,
+    .seller-loader-curtain {
         transition: none;
     }
 }
