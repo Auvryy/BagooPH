@@ -42,8 +42,14 @@ export function ShippingEarningsPreview({ baseFee, model }: { baseFee: string; m
 export default function CompanySetup({ company, companies, canProvision, hubs, staff, basePath, counts, isAdmin = false }: Props) {
     const [tab, setTab] = useState('network');
     const [search, setSearch] = useState('');
+    const [tierFilter, setTierFilter] = useState<'all' | 'regional_mother_hub' | 'local_bayan_hub'>('all');
     const [selectedHubId, setSelectedHubId] = useState<number | null>(null);
     const matching = (text: string) => text.toLowerCase().includes(search.trim().toLowerCase());
+    const motherHubCount = hubs.filter(hub => hub.tier === 'regional_mother_hub').length;
+    const childHubCount = hubs.filter(hub => hub.tier === 'local_bayan_hub').length;
+    const filteredHubs = hubs
+        .filter(hub => tierFilter === 'all' || hub.tier === tierFilter)
+        .filter(hub => matching([hub.name, hub.code, hub.city_municipality, ...(hub.postal_codes ?? [])].join(' ')));
     const [editingHub, setEditingHub] = useState<Hub | null>(null);
     const [resetPerson, setResetPerson] = useState<Props['staff'][number] | null>(null);
     const [creating, setCreating] = useState(false);
@@ -125,10 +131,22 @@ export default function CompanySetup({ company, companies, canProvision, hubs, s
                                 />
                             </div>
 
-                            <HubSearch label="Find a company hub" value={search} onChange={setSearch} placeholder="Hub name, town or postal code" />
+                            <div className="space-y-3">
+                                <HubCategoryTabs
+                                    label="Filter facilities by tier"
+                                    activeId={tierFilter}
+                                    onChange={id => setTierFilter(id as typeof tierFilter)}
+                                    tabs={[
+                                        { id: 'all', label: 'All hubs', count: hubs.length },
+                                        { id: 'regional_mother_hub', label: 'Mother hubs', count: motherHubCount },
+                                        { id: 'local_bayan_hub', label: 'Child hubs', count: childHubCount },
+                                    ]}
+                                />
+                                <HubSearch label="Find a company hub" value={search} onChange={setSearch} placeholder="Hub name, town or postal code" />
+                            </div>
 
                             <div className="mt-4 grid gap-3 md:grid-cols-2">
-                                {hubs.filter(hub => matching([hub.name, hub.code, hub.city_municipality, ...(hub.postal_codes ?? [])].join(' '))).map(hub => (
+                                {filteredHubs.map(hub => (
                                     <article
                                         key={hub.id}
                                         id={`setup-hub-${hub.id}`}
@@ -162,7 +180,7 @@ export default function CompanySetup({ company, companies, canProvision, hubs, s
                                 ))}
                             </div>
                             {hubs.length === 0 && <p className="py-10 text-center text-sm text-ink-600">Create a Mother Hub first, then its child hubs.</p>}
-                            {hubs.length > 0 && !hubs.some(hub => matching([hub.name, hub.code, hub.city_municipality, ...(hub.postal_codes ?? [])].join(' '))) && (
+                            {hubs.length > 0 && filteredHubs.length === 0 && (
                                 <p className="py-8 text-center text-xs text-zinc-500">No facilities match your search.</p>
                             )}
                         </HubPanel>

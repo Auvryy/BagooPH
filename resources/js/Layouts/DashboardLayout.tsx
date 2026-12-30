@@ -212,6 +212,8 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
         }
 
         if (role === 'logistics') {
+            const isIntakeOnly = (activeHub as { jobRole?: string } | undefined)?.jobRole === 'intake';
+            const showCounterPickup = !activeHub || canSwitchHubs || (activeHub.tier !== 'regional_mother_hub' && activeHub.allows_self_pickup !== false);
             return [
                 { 
                     name: 'Overview', 
@@ -233,9 +235,9 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                 },
                 ...((user as any)?.canManageTeam ? [{ name: 'Team', href: route('hub.team'), icon: Users, current: component === 'Hub/Team' }] : []),
                 ...(user?.canSetupCompany ? [{ name: 'Company setup', href: route('hub.company-setup.index'), icon: Settings, current: component === 'Hub/CompanySetup' }] : []),
-                { name: 'Mother Bags', href: route('hub.mother-bags.index'), icon: Package, current: component === 'Hub/MotherBags' },
+                { name: 'Mother Bags', href: route('hub.mother-bags.index'), icon: Package, current: component === 'Hub/MotherBags', ...(isIntakeOnly ? { badge: 'View only' } : {}) },
                 ...(user?.canManageResources ? [{ name: 'Delivery earnings', href: '/delivery-earnings', icon: Banknote, current: component === 'Finance/DeliveryEarnings' }] : []),
-                { name: 'Manifests', href: route('hub.manifests.index'), icon: Truck, current: component === 'Hub/Manifests' },
+                { name: 'Manifests', href: route('hub.manifests.index'), icon: Truck, current: component === 'Hub/Manifests', ...(isIntakeOnly ? { badge: 'View only' } : {}) },
                 { name: 'Buyer returns', href: '/buyer-returns', icon: Package, current: !financialReturn && component.startsWith('Returns/') },
                 { name: 'Parcel recovery', href: route('hub.parcel-recovery.index'), icon: AlertTriangle, current: component === 'Hub/ParcelRecovery' },
                 ...(user?.canManageReturnLiabilities ? [{ name: 'Return liabilities', href: '/return-liabilities', icon: Banknote, current: financialReturn }] : []),
@@ -244,7 +246,8 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                     name: 'Fleet Management', 
                     href: route('hub.fleet'), 
                     icon: Truck, 
-                    current: component === 'Hub/Fleet' || route().current('hub.fleet') || url.startsWith('/hub/fleet') 
+                    current: component === 'Hub/Fleet' || route().current('hub.fleet') || url.startsWith('/hub/fleet'),
+                    ...(isIntakeOnly ? { badge: 'View only' } : {}),
                 },
                 { 
                     name: 'Parcels & Waybills', 
@@ -252,12 +255,12 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                     icon: Package, 
                     current: component === 'Hub/Deliveries' || route().current('hub.deliveries') || url.startsWith('/hub/deliveries') 
                 },
-                { 
+                ...(showCounterPickup ? [{ 
                     name: 'Counter Pickup', 
                     href: route('hub.counter'), 
                     icon: Store, 
                     current: component === 'Hub/CounterPickup' || route().current('hub.counter') || url.startsWith('/hub/counter') 
-                },
+                }] : []),
                 { name: 'COD cash', href: route('hub.cod.index'), icon: Banknote, current: component === 'Finance/Cod' || component === 'Finance/CodDetail' },
                 ...(user?.canViewFinancialOversight ? [{ name: 'Financial oversight', href: '/financial-oversight', icon: Banknote, current: component === 'Finance/Overview' || component === 'Finance/Evidence' }] : []),
             ];

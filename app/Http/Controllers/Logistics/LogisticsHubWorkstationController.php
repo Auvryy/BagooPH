@@ -848,7 +848,7 @@ class LogisticsHubWorkstationController extends Controller
                     'total_amount' => (float) ($d->order?->total_amount ?? 0),
                     'payment_method' => $d->order?->payment_method ?? 'cod',
                     'item_count' => $d->order?->items?->count() ?? 1,
-                    'created_at' => $d->created_at->format('M d, Y H:i'),
+                    'created_at' => $d->created_at->timezone('Asia/Manila')->format('M d, Y g:i A'),
                     'guidance' => $workstation->guidance($d, $activeHub, $user, $eligibleRiders(), $basePath, $preloadedGuidance),
                     'eta' => $etaService->present($d, $d->order, false),
                     'dispatch_delay_label' => $hasDispatchEscalations ? $d->dispatchEscalation?->dispatch_delay_label : null,
@@ -1926,9 +1926,16 @@ class LogisticsHubWorkstationController extends Controller
             return view('hub.command-sheet', compact('commands', 'bins'));
         }
 
+        [$activeHub] = app(LogisticsEligibilityService::class)->hubContext($request);
+        $canScan = $request->user()?->isLogistics()
+            ? app(LogisticsEligibilityService::class)->canScan($request->user(), $activeHub)
+            : false;
+
         return Inertia::render('Hub/CommandSheet', [
             'commands' => $commands,
             'bins' => $bins,
+            'canScan' => $canScan,
+            'hubId' => $activeHub?->id,
         ]);
     }
 

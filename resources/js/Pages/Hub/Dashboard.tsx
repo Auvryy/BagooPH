@@ -160,8 +160,8 @@ export default function HubDashboard({
         },
         {
             label: 'Needs attention',
-            value: stats.exceptions,
-            accent: stats.exceptions > 0,
+            value: totalAttentionCount,
+            accent: totalAttentionCount > 0,
         },
         {
             label: 'Dispatched today',
@@ -181,10 +181,12 @@ export default function HubDashboard({
             }
             actions={
                 <div className="flex items-center gap-2">
-                    <PortalLink href={route('hub.counter')} className={`hidden sm:inline-flex ${hubButton}`}>
-                        <Store className="h-4 w-4 text-ink-500" aria-hidden="true" />
-                        Counter pickup
-                    </PortalLink>
+                    {(!selectedHub || selectedHub.tier !== 'regional_mother_hub' || scope.can_view_company) && (
+                        <PortalLink href={route('hub.counter')} className={`hidden sm:inline-flex ${hubButton}`}>
+                            <Store className="h-4 w-4 text-ink-500" aria-hidden="true" />
+                            Counter pickup
+                        </PortalLink>
+                    )}
                     <PortalLink href={route(scope.can_scan ? 'hub.scan.station' : 'hub.deliveries')} className={hubPrimary}>
                         {scope.can_scan ? <ScanLine className="h-4 w-4" aria-hidden="true" /> : <Package className="h-4 w-4" aria-hidden="true" />}
                         {scope.can_scan ? 'Scan parcel' : 'View parcels'}

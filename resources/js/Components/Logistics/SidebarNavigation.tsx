@@ -5,14 +5,14 @@ import PortalLink from '@/Components/PortalLink';
 type Item = { name: string; href: string; icon: LucideIcon; current: boolean; badge?: string };
 const groups = [
     { title: 'Daily work', names: ['Overview', 'Scan Station', 'Parcels & Waybills', 'Counter Pickup'], defaultOpen: true },
-    { title: 'Hub transfers', names: ['Mother Bags', 'Manifests', 'Delivery recovery', 'Parcel recovery', 'Buyer returns', 'Handover issues'], defaultOpen: false },
+    { title: 'Hub transfers', names: ['Mother Bags', 'Manifests', 'Delivery recovery', 'Parcel recovery', 'Buyer returns', 'Handover issues'], defaultOpen: true },
     { title: 'Cash & earnings', names: ['COD cash', 'Delivery earnings', 'Return liabilities', 'Financial oversight'], defaultOpen: false },
     { title: 'Company & people', names: ['Team', 'Facility Network', 'Fleet Management', 'Company setup'], defaultOpen: false },
     { title: 'Review & history', names: ['Delivery exceptions', 'Resource activity', 'Governance history'], defaultOpen: false },
     { title: 'My account', names: ['Account & security'], defaultOpen: false },
 ];
 export default function SidebarNavigation({ items }: { items: Item[] }) {
-    const [expanded, setExpanded] = useState<Record<string, boolean>>({ 'Daily work': true });
+    const [expanded, setExpanded] = useState<Record<string, boolean>>({ 'Daily work': true, 'Hub transfers': true });
     const active = items.find(item => item.current)?.name;
     useEffect(() => { const group = groups.find(group => group.names.includes(active ?? ''));if (group) setExpanded(value => ({ ...value, [group.title]: true })); }, [active]);
     return <div className="space-y-1">{groups.map(group => {

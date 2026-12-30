@@ -84,16 +84,69 @@ class FleetDispatchEngine
     {
         $order = $delivery->order;
         $items = $order?->items;
-
-        // Determine parcel physical measurements from items or use standard express envelope defaults
         $itemCount = max(1, $items?->sum('quantity') ?? 1);
-        $nominalWeightGrams = 450 * $itemCount;
-        $actualWeightKg = round($nominalWeightGrams / 1000.0, 2);
 
-        // Standard e-commerce carton/pouch dimensions
-        $lengthCm = 25.0 + min(30.0, ($itemCount - 1) * 3.0);
-        $widthCm = 18.0 + min(20.0, ($itemCount - 1) * 2.0);
-        $heightCm = 6.0 + min(20.0, ($itemCount - 1) * 2.5);
+        // Prefer persisted packing readings or purchased order measurements before nominal fallback.
+        $actualWeightKg = null;
+        $lengthCm = null;
+        $widthCm = null;
+        $heightCm = null;
+
+        $memberSnapshot = MotherBagParcel::where('active_delivery_id', $delivery->id)->value('handling_snapshot');
+        if (is_array($memberSnapshot)
+            && is_numeric($memberSnapshot['weight_kg'] ?? null) && (float) $memberSnapshot['weight_kg'] > 0
+            && is_numeric($memberSnapshot['length_cm'] ?? null) && (float) $memberSnapshot['length_cm'] > 0
+            && is_numeric($memberSnapshot['width_cm'] ?? null) && (float) $memberSnapshot['width_cm'] > 0
+            && is_numeric($memberSnapshot['height_cm'] ?? null) && (float) $memberSnapshot['height_cm'] > 0) {
+            $actualWeightKg = round((float) $memberSnapshot['weight_kg'], 3);
+            $lengthCm = round((float) $memberSnapshot['length_cm'], 2);
+            $widthCm = round((float) $memberSnapshot['width_cm'], 2);
+            $heightCm = round((float) $memberSnapshot['height_cm'], 2);
+        } else {
+            $measurements = $order?->shipping_quote['measurements'] ?? [];
+            if (is_array($measurements) && count($measurements) > 0) {
+                $totalWeight = 0.0;
+                $totalVolume = 0.0;
+                $allValid = true;
+                foreach ($measurements as $unit) {
+                    $qty = max(1, (int) ($unit['quantity'] ?? 1));
+                    $uw = $unit['unit_weight_kg'] ?? null;
+                    $ul = $unit['length_cm'] ?? null;
+                    $uwCm = $unit['width_cm'] ?? null;
+                    $uh = $unit['height_cm'] ?? null;
+                    if (! is_numeric($uw) || (float) $uw <= 0
+                        || ! is_numeric($ul) || (float) $ul <= 0
+                        || ! is_numeric($uwCm) || (float) $uwCm <= 0
+                        || ! is_numeric($uh) || (float) $uh <= 0) {
+                        $allValid = false;
+                        break;
+                    }
+                    $totalWeight += (float) $uw * $qty;
+                    $totalVolume += (float) $ul * (float) $uwCm * (float) $uh * $qty;
+                }
+                if ($allValid && $totalWeight > 0 && $totalVolume > 0) {
+                    $actualWeightKg = round($totalWeight, 3);
+                    if (count($measurements) === 1 && (int) ($measurements[0]['quantity'] ?? 1) === 1) {
+                        $lengthCm = round((float) $measurements[0]['length_cm'], 2);
+                        $widthCm = round((float) $measurements[0]['width_cm'], 2);
+                        $heightCm = round((float) $measurements[0]['height_cm'], 2);
+                    } else {
+                        $cubeSide = round($totalVolume ** (1 / 3), 2);
+                        $lengthCm = $cubeSide;
+                        $widthCm = $cubeSide;
+                        $heightCm = $cubeSide;
+                    }
+                }
+            }
+        }
+
+        if ($actualWeightKg === null || $lengthCm === null || $widthCm === null || $heightCm === null) {
+            $nominalWeightGrams = 450 * $itemCount;
+            $actualWeightKg = round($nominalWeightGrams / 1000.0, 2);
+            $lengthCm = 25.0 + min(30.0, ($itemCount - 1) * 3.0);
+            $widthCm = 18.0 + min(20.0, ($itemCount - 1) * 2.0);
+            $heightCm = 6.0 + min(20.0, ($itemCount - 1) * 2.5);
+        }
 
         $volumetricWeightKg = round(($lengthCm * $widthCm * $heightCm) / self::DIM_DIVISOR, 2);
         $chargeableWeightKg = max($actualWeightKg, $volumetricWeightKg);

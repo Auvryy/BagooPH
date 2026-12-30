@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import WaybillCamera from '@/Components/WaybillCamera';
+import { useBarcodeWedge } from '@/hooks/useBarcodeWedge';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { HubCategoryTabs, HubNextStep, HubPageHeader, hubInput } from '@/Components/Logistics/Workspace';
 import { HubParcelState, HubParcelNextStep, ParcelGuidance } from '@/Components/HubParcelGuidance';
@@ -98,6 +99,7 @@ export default function HubCounterPickup({ activeHub, counterParcels, recentlyCo
     const [submitting, setSubmitting] = useState(false);
     const [categoryFilter, setCategoryFilter] = useState<'all' | 'ready' | 'attention'>('all');
     const [currentTime, setCurrentTime] = useState(Date.now);
+    const searchInputRef = useRef<HTMLInputElement | null>(null);
     useEffect(() => {
         setHours(activeHub?.operating_hours ?? '');
     }, [activeHub?.id, activeHub?.operating_hours]);
@@ -141,6 +143,27 @@ export default function HubCounterPickup({ activeHub, counterParcels, recentlyCo
         setClaimCode('');
         setNotes(''); setBarcode(''); setIdentityConfirmed(false); setCashConfirmed(false); setCashReceived(''); setChangeGiven('0'); setErrors({});
     };
+
+    useBarcodeWedge({
+        enabled: !selectedParcel,
+        primaryInputId: 'counter-search-input',
+        onScan: (code) => {
+            const normalized = code.trim().toUpperCase();
+            if (!normalized) return;
+            const match = pageParcels.find(parcel => parcel.tracking_number.toUpperCase() === normalized || parcel.claim?.reference.toUpperCase() === normalized);
+            if (match && canRelease(match)) {
+                openReleaseModal(match);
+                setBarcode(match.tracking_number);
+                return;
+            }
+            setSearchTerm(normalized);
+            router.get(
+                `${basePath}/counter`,
+                { search: normalized, hub_id: activeHub?.id },
+                { preserveState: true, preserveScroll: true },
+            );
+        },
+    });
 
     const handleReleaseSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -192,33 +215,20 @@ export default function HubCounterPickup({ activeHub, counterParcels, recentlyCo
                     title="Counter pickup"
                     roleLabel={!isCounterHub ? 'Not a pickup counter' : activeHub?.operating_hours ? `Open · ${activeHub.operating_hours}` : 'Counter hours not set'}
                     icon={Store}
-                    actions={isCounterHub && canScan ? (
-                        <Link
-                            href={`${basePath}/scan${activeHub ? `?hub_id=${activeHub.id}` : ''}`}
-                            className="inline-flex items-center gap-2 rounded border border-zinc-400 bg-white px-3.5 py-2 text-xs font-semibold text-ink-900 shadow-2xs transition hover:bg-zinc-50 hover:border-zinc-600"
-                        >
-                            <ScanLine className="h-4 w-4 text-zinc-600" />
-                            Open parcel check-in
-                        </Link>
-                    ) : undefined}
                 />
                 {!isCounterHub && <HubNextStep title={activeHub?.tier === 'local_bayan_hub' ? 'Counter pickup is disabled at this hub' : 'Counter pickup is handled by child hubs'} icon={Store}><p>{canConfigureHours ? 'Choose an eligible child hub in the facility switcher to manage its pickup counter. Changing the view does not grant physical handler access.' : 'Use your assigned facility for its recorded parcel work. The company manager and assigned child-hub handler manage counter pickup.'}</p></HubNextStep>}
                 {isCounterHub && canConfigureHours && activeHub && <form onSubmit={event => { event.preventDefault(); router.post(`${basePath}/counter/hours`,{hub_id:activeHub.id,operating_hours:hours},{preserveScroll:true,onError:setErrors}); }} className="rounded-xl border border-zinc-200/90 bg-white p-5 sm:p-6 shadow-xs"><label className="text-sm font-bold text-[#1C1A17]">Actual pickup operating hours<input required maxLength={255} value={hours} onChange={event => setHours(event.target.value)} className="mt-2 w-full rounded-xl border border-zinc-200/90 bg-zinc-50/50 hover:bg-white focus:bg-white px-3.5 py-2.5 text-xs text-[#1C1A17] font-medium shadow-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15 transition-colors" placeholder="Enter the hours your counter actually opens" /></label><button className="mt-3.5 rounded-xl bg-brand-500 hover:bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition active:scale-[0.99]">Save pickup hours</button>{errors.operating_hours && <p role="alert" className="mt-2 text-xs text-red-700">{errors.operating_hours}</p>}</form>}
                 {isCounterHub && !activeHub?.operating_hours && <p className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs font-medium text-amber-900">The company administrator must record actual counter hours before parcels can be staged for pickup.</p>}
 
                 <div className="grid grid-cols-1 overflow-hidden rounded-card border border-line-200 bg-white sm:grid-cols-3">
-                    <button type="button" onClick={() => setCategoryFilter('ready')} aria-pressed={categoryFilter === 'ready'}
-                        className={`group relative border-b border-line-200 p-4 pr-9 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 sm:border-b-0 sm:border-r sm:p-5 ${categoryFilter === 'ready' ? 'bg-brand-50/60' : 'hover:bg-surface-50'}`}>
-                        <ChevronRight aria-hidden="true" className="absolute right-3 top-4 h-4 w-4 text-ink-400 transition-transform group-hover:translate-x-0.5" />
+                    <div className="border-b border-line-200 p-4 sm:border-b-0 sm:border-r sm:p-5">
                         <span className="block text-[13px] text-ink-600">Ready to release on this page</span>
                         <p className="mt-1 text-[28px] font-bold leading-9 tabular-nums text-success">{readyNow}</p>
-                    </button>
-                    <button type="button" onClick={() => setCategoryFilter('attention')} aria-pressed={categoryFilter === 'attention'}
-                        className={`group relative border-b border-line-200 p-4 pr-9 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 sm:border-b-0 sm:border-r sm:p-5 ${categoryFilter === 'attention' ? 'bg-brand-50/60' : 'hover:bg-surface-50'}`}>
-                        <ChevronRight aria-hidden="true" className="absolute right-3 top-4 h-4 w-4 text-ink-400 transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                    <div className="border-b border-line-200 p-4 sm:border-b-0 sm:border-r sm:p-5">
                         <span className="block text-[13px] text-ink-600">Needs attention on this page</span>
                         <p className={`mt-1 text-[28px] font-bold leading-9 tabular-nums ${blockedNow > 0 ? 'text-warning' : 'text-ink-900'}`}>{blockedNow}</p>
-                    </button>
+                    </div>
                     <div className="p-4 sm:p-5">
                         <span className="block text-[13px] text-ink-600">Released recently</span>
                         <p className="mt-1 text-[28px] font-bold leading-9 tabular-nums text-ink-900">{recentlyCollected.length}</p>
@@ -241,6 +251,9 @@ export default function HubCounterPickup({ activeHub, counterParcels, recentlyCo
                                 <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-80">
                                     <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                     <input
+                                        id="counter-search-input"
+                                        ref={searchInputRef}
+                                        autoFocus
                                         type="text"
                                         aria-label="Search counter parcels"
                                         value={searchTerm}

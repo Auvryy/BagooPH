@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import Barcode from '@/Components/Barcode';
 import { Printer, ArrowLeft, Zap, Layers } from 'lucide-react';
 
@@ -18,9 +18,11 @@ interface BinItem {
 interface Props {
     commands: CommandItem[];
     bins: BinItem[];
+    canScan?: boolean;
+    hubId?: number | null;
 }
 
-export default function CommandSheet({ commands, bins }: Props) {
+export default function CommandSheet({ commands, bins, canScan = true, hubId = null }: Props) {
     const handlePrint = () => {
         window.print();
     };
@@ -33,13 +35,13 @@ export default function CommandSheet({ commands, bins }: Props) {
             <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-zinc-200 px-6 py-4 shadow-xs print:hidden">
                 <div className="max-w-6xl mx-auto flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <a
-                            href="/hub/scan"
+                        <Link
+                            href={canScan ? route('hub.scan.station', hubId ? { hub_id: hubId } : {}) : route('hub.dashboard')}
                             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-zinc-700 bg-zinc-100 hover:bg-zinc-200/80 rounded-xl transition cursor-pointer"
                         >
                             <ArrowLeft className="h-4 w-4" />
-                            Back to Scan Station
-                        </a>
+                            {canScan ? 'Back to Scan Station' : 'Back to Overview'}
+                        </Link>
                         <span className="text-sm font-bold text-zinc-900">
                             Industrial Workstation Command Sheet
                         </span>
