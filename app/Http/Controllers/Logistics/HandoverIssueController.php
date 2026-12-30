@@ -9,6 +9,7 @@ use App\Rules\AsciiPositiveInteger;
 use App\Services\Logistics\HandoverIssueService;
 use App\Services\Logistics\HandoverRecoveryService;
 use App\Services\Logistics\HubHandoverRecoveryService;
+use App\Services\Logistics\LogisticsEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,29 @@ class HandoverIssueController extends Controller
         $this->encryptSensitiveHistory($request);
 
         return Inertia::render('Handover/Index', ['issues' => $issues, 'status' => $status, 'canReport' => ! $actor->isAdmin(),
-            'isOnline' => (bool) $actor->courierProfile?->is_available]);
+            'isOnline' => (bool) $actor->courierProfile?->is_available,
+            'scope' => $actor->isCourier() ? $this->courierScope($actor) : null]);
+    }
+
+    private function courierScope($actor): array
+    {
+        $profile = $actor->courierProfile?->loadMissing(['company', 'hub']);
+        $hub = $profile?->hub;
+        if ($hub?->logistics_company_id !== $profile?->logistics_company_id) {
+            $hub = null;
+        }
+
+        return [
+            'company' => $profile?->company?->name,
+            'hub' => $hub?->name,
+            'hubCode' => $hub?->code,
+            'hubAddress' => $hub?->address,
+            'hubLatitude' => $hub?->latitude !== null ? (float) $hub->latitude : null,
+            'hubLongitude' => $hub?->longitude !== null ? (float) $hub->longitude : null,
+            'barangay' => $profile?->assigned_barangay,
+            'isAssigned' => (bool) ($profile?->logistics_company_id && $profile?->assigned_hub_id),
+            'isOperational' => app(LogisticsEligibilityService::class)->isOperational($profile),
+        ];
     }
 
     public function show(Request $request, HandoverIssue $issue): Response

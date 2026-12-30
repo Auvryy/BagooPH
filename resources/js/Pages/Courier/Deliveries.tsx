@@ -58,6 +58,14 @@ interface Props {
     isOnline?: boolean;
     stats?: { availablePickups?: number; activePickups?: number; activePickupLimit?: number; finalMileTasks?: number; completedToday?: number };
     queues?: { availablePickups?: PickupTask[]; pickupTasks?: PickupTask[]; finalMileTasks?: FinalMileTask[]; recentActivity?: CourierActivity[] };
+    assignedManifests?: Array<{
+        id: number;
+        reference: string;
+        status: string;
+        sourceHub: string | null;
+        destinationHub: string | null;
+        parcelCount: number;
+    }>;
     cashSummary?: {
         held_cents: number;
         max_float_cents: number;
@@ -87,8 +95,8 @@ const actionLabels = { picked_up: 'Confirm pickup', out_for_delivery: 'Start del
 // Cash fields accept only money: digits with up to two decimals (no letters, signs or a third decimal).
 const moneyDraft = (value: string): string | null => (value === '' || /^\d{0,7}(\.\d{0,2})?$/.test(value.trim()) ? value.trim() : null);
 
-export default function CourierDeliveries({ scope, isOnline = false, stats, queues, recoveryRequestToken, cashSummary }: Props) {
-    const { auth } = usePage<PageProps>().props;
+export default function CourierDeliveries({ scope, isOnline = false, stats, queues, recoveryRequestToken, assignedManifests = [], cashSummary }: Props) {
+    const { auth, flash } = usePage<PageProps>().props;
     const pickups = queues?.pickupTasks ?? [];
     const available = queues?.availablePickups ?? [];
     const deliveries = queues?.finalMileTasks ?? [];
@@ -97,7 +105,7 @@ export default function CourierDeliveries({ scope, isOnline = false, stats, queu
         return deliveries.length || pickups.length ? 'assigned' : 'available';
     });
     const [search, setSearch] = useState('');
-    const [sampleMapOpen, setSampleMapOpen] = useState(true);
+    const [sampleMapOpen, setSampleMapOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
     const [selectedMapKey, setSelectedMapKey] = useState<string | null>(null);
     const mapRegion = useRef<HTMLDivElement>(null);
     const [target, setTarget] = useState<ActionTarget | null>(null);
@@ -165,6 +173,16 @@ export default function CourierDeliveries({ scope, isOnline = false, stats, queu
         };
     });
     const selectedMapJob = selectCourierMapJob(mapJobs, selectedMapKey);
+    const hubFallbackCenter: [number, number] | undefined = scope?.hubLatitude != null && scope?.hubLongitude != null
+        ? [Number(scope.hubLatitude), Number(scope.hubLongitude)]
+        : undefined;
+    const activePreviewLabel = selectedMapJob
+        ? selectedMapJob.stopLabel
+        : mapJobs[0]
+            ? mapJobs[0].stopLabel
+            : carryingPickups.length > 0
+                ? (carryingPickups[0]?.originHub?.name ? `Return to ${carryingPickups[0].originHub.name}` : 'Bring collected pickup to origin hub')
+                : 'No active stop';
     const showOnMap = (key: string) => {
         setSelectedMapKey(key);
         requestAnimationFrame(() => {
@@ -396,22 +414,45 @@ export default function CourierDeliveries({ scope, isOnline = false, stats, queu
                         <button type="button" aria-expanded={sampleMapOpen} onClick={() => setSampleMapOpen(open => !open)} className="flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-slate-900">
                             <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${sampleMapOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
                             <span>Route Map Preview (Next Stop)</span>
-                            <span className="text-xs font-normal text-slate-500">{selectedMapJob ? selectedMapJob.stopLabel : mapJobs[0] ? mapJobs[0].stopLabel : 'No active stop'}</span>
+                            <span className="text-xs font-normal text-slate-500">{activePreviewLabel}</span>
                         </button>
                         <Link href={courierPath('/navigation')} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#E00D42] px-4 text-sm font-semibold text-white hover:bg-[#C20836]">
                             <Navigation className="h-4 w-4" aria-hidden="true" />Open full map
                         </Link>
                     </div>
-                    {sampleMapOpen && <div className="pt-3"><CourierJobMap job={selectedMapJob || mapJobs[0]} embedded /></div>}
+                    {sampleMapOpen && <div className="pt-3"><CourierJobMap job={selectedMapJob || mapJobs[0]} fallbackCenter={hubFallbackCenter} embedded /></div>}
                 </section>
-                <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={loadingId !== null} onClick={() => {
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end"><button type="button" disabled={loadingId !== null} onClick={() => {
                     if (pending.current) return;
                     pending.current = true; setLoadingId(-1); setErrors({});
-                    router.reload({ only: ['scope', 'isOnline', 'stats', 'queues', 'recoveryRequestToken', 'flash'],
+                    router.reload({ only: ['scope', 'isOnline', 'stats', 'queues', 'recoveryRequestToken', 'assignedManifests', 'flash'],
                         onError: setErrors, onFinish: () => { pending.current = false; setLoadingId(null); },
                     });
-                }} className={`${courierButton} gap-2`}><RefreshCw className="h-4 w-4" aria-hidden="true" />{loadingId === -1 ? 'Refreshing…' : 'Refresh tracking'}</button><Link href={courierPath('/cod')} className={`${courierButton} gap-2`}><Banknote className="h-4 w-4" aria-hidden="true" />COD cash handovers</Link></div>
-                {!isOnline && <p className="rounded-[8px] border border-amber-300 bg-[#FFF4DF] p-4 text-sm leading-relaxed text-[#92400E]">You are off duty. Existing assigned parcels remain available below; go on duty in the header to receive new work.</p>}
+                }} className={`${courierButton} gap-2 px-3`}><RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="truncate">{loadingId === -1 ? 'Refreshing…' : 'Refresh'}</span></button><Link href={courierPath('/cod')} className={`${courierButton} gap-2 px-3`}><Banknote className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="truncate">COD handovers</span></Link></div>
+                {!isOnline && !String(flash?.success || '').toLowerCase().includes('off duty') && <p className="rounded-[8px] border border-amber-300 bg-[#FFF4DF] p-4 text-sm leading-relaxed text-[#92400E]">You are off duty. Existing assigned parcels remain available below; go on duty in the header to receive new work.</p>}
+                {assignedManifests.length > 0 && (
+                    <section aria-label="Assigned hub transfer manifests" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                                <Truck className="h-4 w-4 text-[#E00D42]" aria-hidden="true" />
+                                Assigned hub transfer manifests ({assignedManifests.length})
+                            </h2>
+                            <span className="text-xs text-slate-500">Line-haul trips</span>
+                        </div>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                            {assignedManifests.map((manifest) => (
+                                <div key={manifest.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-slate-900">{manifest.reference}</span>
+                                        <span className="rounded bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-semibold capitalize text-slate-700">{manifest.status.replaceAll('_', ' ')}</span>
+                                    </div>
+                                    <p className="text-slate-600">{manifest.sourceHub || 'Origin hub'} → {manifest.destinationHub || 'Destination hub'}</p>
+                                    <p className="text-slate-500">{manifest.parcelCount} {manifest.parcelCount === 1 ? 'parcel' : 'parcels'}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
                 {scope?.isAssigned && !scope.isOperational && <p className="rounded-[8px] border border-amber-300 bg-[#FFF4DF] p-4 text-sm leading-relaxed text-[#92400E]">New work is paused at your company or hub. Continue handling parcels already assigned to you.</p>}
                 {cashSummary && (
                     <div className={`rounded-xl border p-4 shadow-sm ${cashSummary.is_locked ? 'border-red-300 bg-red-50 text-red-950' : cashSummary.is_warning ? 'border-amber-300 bg-[#FFF4DF] text-[#92400E]' : 'border-slate-200 bg-white text-slate-900'}`}>
@@ -479,10 +520,10 @@ export default function CourierDeliveries({ scope, isOnline = false, stats, queu
                     </div>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div role="group" aria-label="Task filters" className="flex max-w-full gap-1 overflow-x-auto rounded-[8px] bg-slate-100 p-1">
+                    <div role="group" aria-label="Task filters" className="grid w-full grid-cols-2 gap-1 rounded-[8px] bg-slate-100 p-1 sm:inline-flex sm:w-auto">
                         {([
-                            { key: 'assigned', label: 'Assigned to you', count: assignedCount },
-                            { key: 'available', label: 'Available to claim (pickups)', count: stats?.availablePickups ?? available.length },
+                            { key: 'assigned', shortLabel: 'Assigned', label: 'Assigned to you', count: assignedCount },
+                            { key: 'available', shortLabel: 'Available', label: 'Available to claim (pickups)', count: stats?.availablePickups ?? available.length },
                         ] as const).map((item) => (
                             <button
                                 key={item.key}
@@ -491,13 +532,14 @@ export default function CourierDeliveries({ scope, isOnline = false, stats, queu
                                 onClick={() => selectView(item.key)}
                                 className={courierClasses(
                                     courierButton,
-                                    'shrink-0 gap-2 border-transparent bg-transparent px-3 text-sm font-medium hover:bg-slate-200',
+                                    'min-w-0 justify-center gap-1.5 sm:gap-2 border-transparent bg-transparent px-2.5 sm:px-3 text-sm font-medium hover:bg-slate-200',
                                     view === item.key && 'bg-white text-slate-950 shadow-sm hover:bg-white'
                                 )}
                             >
-                                <span>{item.label}</span>
+                                <span className="sm:hidden">{item.shortLabel}</span>
+                                <span className="hidden sm:inline">{item.label}</span>
                                 <span
-                                    className={`rounded-[8px] px-2 py-0.5 text-xs tabular-nums ${
+                                    className={`rounded-[8px] px-2 py-0.5 text-xs tabular-nums shrink-0 ${
                                         view === item.key ? 'bg-slate-100 text-slate-700' : 'bg-slate-200/70 text-slate-600'
                                     }`}
                                 >
@@ -544,7 +586,7 @@ export default function CourierDeliveries({ scope, isOnline = false, stats, queu
                     <div className="space-y-2">
                         <label htmlFor="pickup-waybill" className="block text-sm font-bold text-slate-900">Physical Parcel Waybill</label>
                         <p id="waybill-help" className="text-xs text-slate-600">Camera auto-opens below. If barcode is damaged, type the exact code from the thermal label manually.</p>
-                        <input id="pickup-waybill" type="text" autoComplete="off" spellCheck={false} maxLength={255} required value={barcode} disabled={loadingId !== null} aria-invalid={Boolean(errors.barcode) || waybillMismatch} aria-describedby="waybill-help waybill-error" onChange={(event) => { setBarcode(event.target.value); setErrors((current) => ({ ...current, barcode: '' })); }} className={`${courierInput} font-bold text-sm tracking-wide text-slate-900`} placeholder="Scan or type waybill (e.g. BG-DEL-...)" />
+                        <input id="pickup-waybill" type="text" autoComplete="off" spellCheck={false} maxLength={255} required value={barcode} disabled={loadingId !== null} aria-invalid={Boolean(errors.barcode) || waybillMismatch} aria-describedby="waybill-help waybill-error" onChange={(event) => { setBarcode(event.target.value); setErrors((current) => ({ ...current, barcode: '' })); }} className={`${courierInput} font-bold text-sm tracking-wide text-slate-900`} placeholder="Scan or type waybill (e.g. BGO-...)" />
                         <CourierFieldError id="waybill-error" message={errors.barcode} />
                         {waybillMismatch && <p id="waybill-mismatch" role="status" className="mt-2 rounded-xl border border-amber-300 bg-[#FFF4DF] p-3 text-sm leading-relaxed text-[#92400E]">This scanned code does not match the selected parcel waybill. Check the physical label, then scan or enter the matching code. The server verifies it again before recording.</p>}
                         <WaybillCamera

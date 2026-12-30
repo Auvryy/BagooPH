@@ -7,6 +7,7 @@ use App\Models\Delivery;
 use App\Models\DeliveryAttempt;
 use App\Models\DeliveryCheckpoint;
 use App\Models\LogisticsHub;
+use App\Models\LogisticsManifest;
 use App\Models\User;
 use App\Rules\ApplicationText;
 use App\Services\AccountSettingsService;
@@ -31,8 +32,10 @@ use App\Services\Orders\OrderTrackingService;
 use App\Services\ProfileInputService;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -118,7 +121,12 @@ class CourierDeliveryController extends Controller
 
     public function navigationStop(Request $request, string $reference, RiderTaskService $tasks): JsonResponse
     {
-        [$parcel, $phase] = $tasks->task($request->user(), $reference);
+        try {
+            [$parcel, $phase] = $tasks->task($request->user(), $reference);
+        } catch (ModelNotFoundException|NotFoundHttpException) {
+            return response()->json(['message' => 'No active assigned stop was found for that waybill.'], 404)
+                ->header('Cache-Control', 'private, no-store');
+        }
         $task = $tasks->resource($parcel, $phase, $request->user());
         abort_if($task['handover_hold'], 409, 'Follow the current handover recovery instruction.');
         $stop = $task['stop'];
@@ -171,7 +179,27 @@ class CourierDeliveryController extends Controller
         $parcels = new Collection([...$availableJobs, ...$pickupTasks, ...$finalMileTasks]);
         $parcels->loadMissing(['order.items.product:id,name', ...array_map(fn ($relation) => substr($relation, strlen('delivery.')), OrderTrackingService::relations(history: false))]);
 
+        $assignedManifests = LogisticsManifest::query()
+            ->where('driver_id', $user->id)
+            ->when($profile?->logistics_company_id, fn ($q, $companyId) => $q->where('logistics_company_id', $companyId))
+            ->whereNotIn('status', ['closed', 'cancelled'])
+            ->with(['sourceHub:id,name', 'destinationHub:id,name'])
+            ->withCount('parcels')
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (LogisticsManifest $manifest) => [
+                'id' => $manifest->id,
+                'reference' => $manifest->reference,
+                'status' => $manifest->status,
+                'sourceHub' => $manifest->sourceHub?->name,
+                'destinationHub' => $manifest->destinationHub?->name,
+                'parcelCount' => (int) ($manifest->parcels_count ?? 0),
+            ])
+            ->values();
+
         return [
+            'assignedManifests' => $assignedManifests,
             'stats' => [
                 'availablePickups' => $availableJobs->count(),
                 'activePickups' => $pickupTasks->count(),

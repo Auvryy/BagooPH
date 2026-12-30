@@ -9,7 +9,7 @@ import type { RoadMode } from '@/utils/courierRoadRoute';
 
 const LAGUNA_CENTER: [number, number] = [14.2084, 121.1574];
 
-export default function CourierJobMap({ job, embedded = false }: { job?: CourierMapJob; embedded?: boolean }) {
+export default function CourierJobMap({ job, embedded = false, fallbackCenter }: { job?: CourierMapJob; embedded?: boolean; fallbackCenter?: [number, number] }) {
     const container = useRef<HTMLDivElement>(null);
     const map = useRef<LeafletMap | null>(null);
     const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -24,7 +24,7 @@ export default function CourierJobMap({ job, embedded = false }: { job?: Courier
     const title = job ? (job.stopLabel ?? 'Delivery map') : 'Current rider GPS';
     const road = useCourierRoadRoute(job, coordinates, import.meta.env?.VITE_GEOAPIFY_API_KEY ?? '', false);
 
-    const riderLocation: [number, number] = road.origin || riderGps || LAGUNA_CENTER;
+    const riderLocation: [number, number] = road.origin || riderGps || fallbackCenter || LAGUNA_CENTER;
 
     useEffect(() => {
         if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
@@ -173,7 +173,7 @@ export default function CourierJobMap({ job, embedded = false }: { job?: Courier
                 </div>
             </div>
         ) : (
-            <div className="mx-4 rounded-[8px] border border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">No usable saved pin for this stop. {directions ? 'Use address-based directions for this stop.' : 'Ask your logistics team for the destination.'}</div>
+            <div className="mx-4 rounded-[8px] border border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">{job.preview ? 'Exact pickup pin unlocks once you claim this pickup.' : `No usable saved pin for this stop. ${directions ? 'Use address-based directions for this stop.' : 'Ask your logistics team for the destination.'}`}</div>
         )}
         <div className={courierClasses('space-y-3 pt-3', !embedded && 'px-4 pb-4 sm:px-5')}>
             {!job ? (

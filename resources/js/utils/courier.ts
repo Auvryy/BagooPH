@@ -45,7 +45,9 @@ export function courierGreeting(name?: string | null, now = new Date()): string 
         hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Manila',
     }).format(now));
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const firstName = name?.trim().split(/\s+/)[0];
+    const words = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+    const prefixes = new Set(['santa', 'san', 'santo', 'los', 'las', 'la', 'del', 'de']);
+    const firstName = words.length >= 2 && prefixes.has(words[0].toLowerCase()) ? `${words[0]} ${words[1]}` : words[0];
     return `${greeting}${firstName ? `, ${firstName}` : ''}.`;
 }
 

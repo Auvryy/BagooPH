@@ -95,11 +95,11 @@ export default function CodRecords({ accounts, totals, legacy, filters, base, mo
                                 onChange={event => setSearch(event.target.value)}
                                 maxLength={100}
                                 placeholder="Search order or waybill"
-                                className="min-h-9 w-full rounded-lg border border-zinc-200/90 bg-white px-3 py-1.5 text-xs text-ink-900 shadow-2xs placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
+                                className="min-h-11 w-full rounded-lg border border-zinc-200/90 bg-white px-3 py-2 text-sm text-ink-900 shadow-2xs placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
                             />
                             <button
                                 type="submit"
-                                className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-brand-500 bg-brand-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-600 cursor-pointer"
+                                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-brand-500 bg-brand-500 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-600 cursor-pointer"
                                 aria-label="Search cash records"
                             >
                                 <Search className="h-4 w-4" aria-hidden="true" />
