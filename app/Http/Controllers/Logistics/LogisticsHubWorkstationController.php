@@ -722,13 +722,16 @@ class LogisticsHubWorkstationController extends Controller
 
         $basePath = $request->is('hub/*') ? '/hub' : '';
         $riders = null;
-        $eligibleRiders = function () use ($activeHub, &$riders) {
-            return $riders ??= $this->eligibility->riderCandidates($activeHub)->get()->map(fn ($profile) => [
-                'id' => $profile->user_id,
-                'name' => $profile->user?->name ?? 'Rider',
-                'assigned_barangay' => $profile->assigned_barangay,
-                'vehicle_type' => $profile->vehicle_type,
-            ])->values();
+        $isTransportVehicle = fn ($profile) => in_array(strtolower(trim((string) $profile->vehicle_type)), ['closed_van', 'closed van', 'van', 'truck', 'box_truck', 'line_haul', 'cargo_van'], true);
+        $eligibleRiders = function () use ($activeHub, &$riders, $isTransportVehicle) {
+            return $riders ??= $this->eligibility->riderCandidates($activeHub)->get()
+                ->reject($isTransportVehicle)
+                ->map(fn ($profile) => [
+                    'id' => $profile->user_id,
+                    'name' => $profile->user?->name ?? 'Rider',
+                    'assigned_barangay' => $profile->assigned_barangay,
+                    'vehicle_type' => $profile->vehicle_type,
+                ])->values();
         };
 
         $deliveries = function () use ($activeHub, $workstation, $user, $eligibleRiders, $basePath, $search, $statusFilter, $deliveryType) {
@@ -785,7 +788,7 @@ class LogisticsHubWorkstationController extends Controller
 
                 $hasCourierCustody = ($d->latestCustodyCheckpoint?->custody_after['kind'] ?? null) === 'courier';
                 $isFirstMilePreHandover = ! $hasCourierCustody && in_array($d->status, ['unassigned', 'assigned', 'assigned_pickup'], true);
-                $isFinalMilePreDeparture = in_array($d->status, [
+                $isFinalMilePreDeparture = $d->assigned_rider_id !== null && in_array($d->status, [
                     OrderStateMachineService::STATUS_SORTED_TO_BARANGAY_BIN,
                     OrderStateMachineService::STATUS_ASSIGNED_TO_RIDER,
                 ], true);
@@ -800,7 +803,7 @@ class LogisticsHubWorkstationController extends Controller
                     if (! array_key_exists($phaseHub->id, $ridersByHub)) {
                         $ridersByHub[$phaseHub->id] = ($activeHub && $phaseHub->id === $activeHub->id)
                             ? $eligibleRiders()
-                            : $this->eligibility->riderCandidates($phaseHub)->get()->map(fn ($profile) => [
+                            : $this->eligibility->riderCandidates($phaseHub)->get()->reject(fn ($profile) => in_array(strtolower(trim((string) $profile->vehicle_type)), ['closed_van', 'closed van', 'van', 'truck', 'box_truck', 'line_haul', 'cargo_van'], true))->map(fn ($profile) => [
                                 'id' => $profile->user_id,
                                 'name' => $profile->user?->name ?? 'Rider',
                                 'assigned_barangay' => $profile->assigned_barangay,
@@ -840,9 +843,13 @@ class LogisticsHubWorkstationController extends Controller
                     'destination_hub' => $d->destinationBayanHub?->name ?? 'Local Hub',
                     'destination_hub_latitude' => $d->destinationBayanHub?->latitude !== null ? (float) $d->destinationBayanHub->latitude : null,
                     'destination_hub_longitude' => $d->destinationBayanHub?->longitude !== null ? (float) $d->destinationBayanHub->longitude : null,
-                    'rider_name' => $d->assignedRider?->name ?? ($d->courier?->name ?? 'Unassigned'),
+                    'rider_name' => $d->status === OrderStateMachineService::STATUS_SORTED_TO_BARANGAY_BIN
+                        ? ($d->assignedRider?->name ?? 'Unassigned')
+                        : ($d->assignedRider?->name ?? ($d->courier?->name ?? 'Unassigned')),
                     // Before a delivery rider is assigned, the name shown is the rider who picked it up.
-                    'rider_label' => ! $d->assignedRider && $d->courier ? 'Pickup rider' : 'Delivery rider',
+                    'rider_label' => $d->status === OrderStateMachineService::STATUS_SORTED_TO_BARANGAY_BIN
+                        ? 'Delivery rider'
+                        : (! $d->assignedRider && $d->courier ? 'Pickup rider' : 'Delivery rider'),
                     'first_mile_rider_name' => $d->courier?->name,
                     'final_mile_rider_name' => $d->assignedRider?->name,
                     'total_amount' => (float) ($d->order?->total_amount ?? 0),

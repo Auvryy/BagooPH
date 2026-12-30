@@ -144,8 +144,11 @@ class DeliveryRecoveryService
 
         return DB::transaction(function () use ($delivery, $actor, $input, $retryAt) {
             [$parcel, $actor] = $this->lock($delivery, $actor);
-            if (! $actor->isLogistics() || ! $this->eligibility->isCompanyManager($actor, $parcel->logistics_company_id)) {
-                throw new DomainException('Only the company’s Mother Hub manager may approve a retry date.');
+            $attempt = $this->latestAttempt($parcel);
+            $destHub = LogisticsHub::findOrFail($parcel->destination_bayan_hub_id);
+            $canDestHubApprove = $attempt->attempt_number < 2 && $this->eligibility->canScan($actor, $destHub);
+            if (! $actor->isLogistics() || (! $this->eligibility->isCompanyManager($actor, $parcel->logistics_company_id) && ! $canDestHubApprove)) {
+                throw new DomainException('Only the destination Bayan Hub operator or Mother Hub manager may approve this retry date.');
             }
             $existing = DeliveryRecoveryEvent::where('delivery_id', $parcel->id)->where('request_token', $input['request_token'])->first();
             if ($existing) {
@@ -158,7 +161,6 @@ class DeliveryRecoveryService
 
                 return $parcel;
             }
-            $attempt = $this->latestAttempt($parcel);
             if (($input['attempt_reference'] ?? null) !== $attempt->reference) {
                 throw new DomainException('The failed attempt changed. Refresh its evidence before approving a date.');
             }

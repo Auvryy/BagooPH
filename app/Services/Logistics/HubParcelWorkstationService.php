@@ -492,7 +492,9 @@ class HubParcelWorkstationService
             return $next('Prepare the next manifest and record its load and dispatch scans', 'Assigned source-hub handler prepares, loads and dispatches', 'manifest', $handler, '/manifests', $handler ? null : 'An assigned source-hub handler must continue the transfer.');
         }
         if ($prompt['action'] === 'AWAIT_RETRY_REVIEW') {
-            return $next('Review the failed attempt and approved retry date', 'Mother Hub manager', 'review', $manager, '/delivery-recovery', 'A retry requires company approval and the approved date before a handler releases it.');
+            $canApprove = $manager || ($handler && $hub->id === $parcel->destination_bayan_hub_id && ($parcel->latestAttempt?->attempt_number ?? 1) < 2);
+
+            return $next('Review the failed attempt and approved retry date', $canApprove ? 'Destination Bayan Hub operator or Mother Hub manager' : 'Mother Hub manager', 'review', $canApprove, '/delivery-recovery', 'A retry requires approval and the approved date before a handler releases it.');
         }
         if ($prompt['action'] === 'AWAIT_SELLER_RECEIPT') {
             return $next('Await the owning seller\'s return receipt scan', 'Owning seller', blocker: 'Hub staging does not mark the order Returned.');
