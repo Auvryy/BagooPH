@@ -467,11 +467,17 @@ class SellerProductController extends Controller
         return app(ShopEligibilityService::class)->mutate($request, function () use ($request) {
             $shop = $this->getActiveShop($request);
             $data = $request->validate([
-                'action' => ['required', Rule::in(['deactivate', 'delete'])],
+                'action' => ['required', Rule::in(['activate', 'deactivate', 'delete', 'set_stock'])],
+                'stock_value' => ['nullable', 'integer', 'min:0', 'max:1000000'],
                 'product_ids' => ['required', 'array', 'list', 'min:1', 'max:100'],
                 'product_ids.*' => ['bail', new AsciiPositiveInteger, 'integer', 'distinct'],
             ]);
-            $results = app(SellerListingActions::class)->bulk($shop, $data['product_ids'], $data['action']);
+            $results = app(SellerListingActions::class)->bulk(
+                $shop,
+                $data['product_ids'],
+                $data['action'],
+                isset($data['stock_value']) ? (int) $data['stock_value'] : null,
+            );
 
             return back()->with('success', 'Product selection processed. Review each result below.')->with('listing_bulk_results', $results);
         });

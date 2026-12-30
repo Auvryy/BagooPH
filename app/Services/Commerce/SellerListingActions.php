@@ -66,14 +66,33 @@ class SellerListingActions
         return $copy;
     }
 
-    public function bulk(Shop $shop, array $ids, string $action): array
+    public function bulk(Shop $shop, array $ids, string $action, ?int $stockValue = null): array
     {
         // Validate the complete selection before changing any owned row.
         $products = Product::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
         abort_unless($products->count() === count($ids) && $products->every(fn ($product) => $product->shop_id === $shop->id), 403, 'Choose products from your own shop.');
         $results = [];
         foreach ($products as $product) {
-            if ($action === 'deactivate') {
+            if ($action === 'activate') {
+                if ($product->compliance_restricted) {
+                    $result = 'skipped';
+                    $reason = 'Restricted listings require Platform Admin review before reactivation.';
+                } else {
+                    $product->update(['status' => 'active']);
+                    $result = 'activated';
+                    $reason = 'Listing is active and available for purchase.';
+                }
+            } elseif ($action === 'set_stock') {
+                if ($product->variants['combinations'] ?? null) {
+                    $result = 'skipped';
+                    $reason = 'Variant-matrix SKUs must be edited per option.';
+                } else {
+                    $nextStock = max(0, (int) ($stockValue ?? 0));
+                    $product->update(['stock' => $nextStock]);
+                    $result = 'updated';
+                    $reason = "Stock set to {$nextStock}.";
+                }
+            } elseif ($action === 'deactivate') {
                 $product->update(['status' => 'archived']);
                 $result = 'archived';
                 $reason = 'New purchases are paused.';

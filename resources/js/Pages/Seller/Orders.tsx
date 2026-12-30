@@ -91,6 +91,21 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
     const [returnNotes, setReturnNotes] = useState('');
     const [returnErrors, setReturnErrors] = useState<Record<string, string>>({});
     useBodyScrollLock(Boolean(waybillSelection || qrSelection || packSelection || detailSelection || cancelSelection || chatOrder || returnSelection));
+
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || isSubmitting) return;
+            if (waybillSelection) setSelectedOrderForWaybill(null);
+            else if (qrSelection) setSelectedOrderForQr(null);
+            else if (packSelection) setOrderToAcceptAndPack(null);
+            else if (detailSelection) setSelectedOrderForDetails(null);
+            else if (cancelSelection) setOrderToCancel(null);
+            else if (chatOrder) setChatOrder(null);
+            else if (returnSelection) setReturnOrder(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [waybillSelection, qrSelection, packSelection, detailSelection, cancelSelection, chatOrder, returnSelection, isSubmitting]);
     const returnPending = useRef(false);
     const receiveReturn = (event: React.FormEvent) => {
         event.preventDefault();
@@ -417,20 +432,8 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
             <div className="space-y-5 font-sans">
                 {!shopEligible && <p className="rounded-lg border border-slate-300 bg-white p-4 text-sm text-slate-700">Viewing owned orders for {shop.name}. This shop cannot accept new work. Fulfillment exceptions need Platform Admin review; existing orders and history are preserved.</p>}
                 
-                {/* 1. STATUS FILTER TABS STRIP (WITH ANIMATED SLIDING INDICATOR) */}
-                <div className="relative bg-white rounded-2xl p-1.5 border border-slate-200/90 shadow-2xs flex items-center gap-1.5 overflow-x-auto scrollbar-none font-sans text-xs">
-                    
-                    {/* Animated Sliding Active Background Pill */}
-                    {indicatorStyle.width > 0 && (
-                        <div
-                            className="absolute top-1.5 bottom-1.5 rounded-xl bg-[#E00D42] shadow-xs transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none"
-                            style={{
-                                left: `${indicatorStyle.left}px`,
-                                width: `${indicatorStyle.width}px`,
-                            }}
-                        />
-                    )}
-
+                {/* 1. STATUS FILTER TABS STRIP */}
+                <div className="relative bg-white rounded-2xl p-1.5 border border-slate-200/90 shadow-2xs flex flex-wrap items-center gap-1.5 font-sans text-xs">
                     {tabConfig.map(tab => {
                         const isActive = activeTab === tab.key;
                         return (
@@ -440,9 +443,9 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
                                 type="button"
                                 disabled={isSubmitting || isTabLoading}
                                 onClick={() => handleTabClick(tab.key)}
-                                className={`relative z-10 flex-1 py-2 px-3.5 rounded-xl font-bold transition-colors duration-200 text-center whitespace-nowrap flex items-center justify-center gap-2 text-xs cursor-pointer ${
+                                className={`relative z-10 py-2 px-3 rounded-xl font-bold transition-colors duration-200 text-center whitespace-nowrap flex items-center justify-center gap-1.5 text-xs cursor-pointer ${
                                     isActive 
-                                        ? 'text-white' 
+                                        ? 'bg-[#E00D42] text-white shadow-xs' 
                                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50/80'
                                 }`}
                             >
@@ -633,14 +636,31 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
                                                     <p className="text-xs text-slate-600">Qty {line.quantity} · {formatPrice(line.subtotal)}</p>
                                                 </div>
                                             </div>)}
-                                            <p className="text-xs text-slate-600">{item.quantity} units · Product subtotal: <strong className="text-slate-900">{formatPrice(grossPrice)}</strong>{!item.order.has_mixed_shops && <span className="ml-2 text-emerald-700">Estimated seller share: {formatPrice(netSettlement)}</span>}</p>
+                                            <p className="text-xs text-slate-600">{item.quantity} {item.quantity === 1 ? 'unit' : 'units'} · Product subtotal: <strong className="text-slate-900">{formatPrice(grossPrice)}</strong>{!item.order.has_mixed_shops && <span className="ml-3 inline-block text-emerald-700 font-semibold">Estimated seller share: {formatPrice(netSettlement)}</span>}</p>
+                                            {item.order.tracking?.failure && (
+                                                <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 space-y-1">
+                                                    <p className="font-bold">Attempt {item.order.tracking.failure.attempt_number} failed: {item.order.tracking.failure.reason}</p>
+                                                    <p className="text-amber-900">
+                                                        {item.order.tracking.failure.retry_at
+                                                            ? `Approved retry: ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(item.order.tracking.failure.retry_at))} PHT`
+                                                            : 'Awaiting hub retry scheduling.'}
+                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setChatOrder(item)}
+                                                        className="inline-flex items-center gap-1 font-bold text-[#C20836] underline underline-offset-2 hover:text-[#E00D42]"
+                                                    >
+                                                        Message buyer
+                                                    </button>
+                                                </div>
+                                            )}
                                             {item.order.has_mixed_shops && <p className="text-xs font-semibold text-amber-700">Mixed-shop legacy order. Your items remain visible in read-only history; fulfillment actions require review.</p>}
                                         </div>
 
                                         {/* Action Buttons (Clean, Streamlined, Minimal) */}
-                                        <div className="flex items-center gap-2 text-xs font-sans w-full sm:w-auto justify-end">
+                                        <div className="flex flex-wrap items-center gap-2 text-xs font-sans w-full sm:w-auto justify-end">
                                             
-                                            {/* Print Waybill Icon Button */}
+                                            {/* Print Waybill Button */}
                                             <button
                                                 type="button"
                                                 disabled={!item.order.can_print_waybill || isSubmitting}
@@ -648,10 +668,11 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
                                                     if (!item.order.can_print_waybill || isSubmitting) return;
                                                     setSelectedOrderForWaybill(item);
                                                 }}
-                                                className="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition shadow-2xs cursor-pointer disabled:opacity-40 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-slate-100 disabled:cursor-not-allowed"
+                                                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition shadow-2xs cursor-pointer font-semibold disabled:opacity-40 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-slate-100 disabled:cursor-not-allowed"
                                                 title="Print Thermal Waybill"
                                             >
                                                 <Printer className="w-3.5 h-3.5" />
+                                                <span className="hidden sm:inline">Print</span>
                                             </button>
 
                                             {/* Quick QR Code Scanner Button */}
@@ -662,27 +683,49 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
                                                     if (!item.order.can_print_waybill || isSubmitting) return;
                                                     setSelectedOrderForQr(item);
                                                 }}
-                                                className="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition shadow-2xs cursor-pointer disabled:opacity-40 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-slate-100 disabled:cursor-not-allowed"
+                                                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition shadow-2xs cursor-pointer font-semibold disabled:opacity-40 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-slate-100 disabled:cursor-not-allowed"
                                                 title="Show QR Code for Courier Scan & Tracking"
                                             >
                                                 <QrCode className={`w-3.5 h-3.5 ${item.order.can_print_waybill && !isSubmitting ? 'text-[#E00D42]' : 'text-slate-400'}`} />
+                                                <span className="hidden sm:inline">QR</span>
                                             </button>
 
-                                            {/* Cancel Icon Button (only if pre-shipped) */}
+                                            {/* Cancel Button (only if pre-shipped) */}
                                             {canCancel && (
                                                 <button
                                                     type="button"
                                                     disabled={!shopEligible || isSubmitting}
                                                     onClick={() => setOrderToCancel(item)}
-                                                    className="p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition shadow-2xs cursor-pointer"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition shadow-2xs cursor-pointer font-semibold"
                                                     title="Decline / Cancel Order"
                                                 >
                                                     <X className="w-3.5 h-3.5" />
+                                                    <span className="hidden sm:inline">Cancel</span>
                                                 </button>
                                             )}
 
-                                            {/* Single Primary Action Button */}
-                                            {needsAcceptance || needsPacking ? (
+                                            {/* Primary Fulfillment Actions */}
+                                            {needsAcceptance ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        disabled={!shopEligible || isSubmitting}
+                                                        onClick={() => setOrderToAcceptAndPack(item)}
+                                                        className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold transition cursor-pointer text-xs disabled:opacity-50"
+                                                    >
+                                                        Review
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={!shopEligible || isSubmitting}
+                                                        onClick={() => handleAcceptAndPack(item.order_id)}
+                                                        className="px-4 py-2 rounded-xl bg-[#E00D42] hover:bg-[#C20836] active:scale-[0.98] text-white font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer font-sans uppercase text-xs disabled:opacity-50"
+                                                    >
+                                                        <Box className="w-3.5 h-3.5" />
+                                                        <span>Accept &amp; Pack</span>
+                                                    </button>
+                                                </>
+                                            ) : needsPacking ? (
                                                 <button
                                                     type="button"
                                                     disabled={!shopEligible || isSubmitting}
@@ -690,7 +733,7 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
                                                     className="px-4 py-2 rounded-xl bg-[#E00D42] hover:bg-[#C20836] active:scale-[0.98] text-white font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer font-sans uppercase text-xs"
                                                 >
                                                     <Box className="w-3.5 h-3.5" />
-                                                    <span>{needsAcceptance ? 'Review & Confirm' : 'Pack Order'}</span>
+                                                    <span>Pack Order</span>
                                                 </button>
                                             ) : needsReadyForPickup ? (
                                                 <button
@@ -785,7 +828,9 @@ export default function SellerOrders({ orders, shop, shopEligible, returnReceipt
                                     Review & {orderToAcceptAndPack.order?.status === 'confirmed' ? 'Pack' : 'Confirm'} Order #{orderToAcceptAndPack.order?.order_number}
                                 </h3>
                                 <p className="text-xs text-slate-500 font-sans">
-                                    Verify the items and waybill before {orderToAcceptAndPack.order?.status === 'confirmed' ? 'packing' : 'confirming and packing'}.
+                                    {orderToAcceptAndPack.order?.recipient_details_available
+                                        ? `Verify the items and waybill before ${orderToAcceptAndPack.order?.status === 'confirmed' ? 'packing' : 'confirming and packing'}.`
+                                        : 'Verify the purchased items before accepting and packing. Full delivery details and waybill unlock after acceptance.'}
                                 </p>
                             </div>
                             <button

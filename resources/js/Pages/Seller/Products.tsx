@@ -173,11 +173,34 @@ export default function SellerProducts({ products, categories, shop, filters = {
     const discardingDraft = useRef({ create: false, editProductIds: new Set<number>() });
     const cancelDraftAutosave = useRef<{ create?: () => void; edit?: () => void }>({});
     const [selectedListings, setSelectedListings] = useState<number[]>([]);
-    const [bulkAction, setBulkAction] = useState<'deactivate' | 'delete' | null>(null);
+    const [bulkAction, setBulkAction] = useState<'activate' | 'deactivate' | 'delete' | 'set_stock' | null>(null);
+    const [bulkStockValue, setBulkStockValue] = useState('10');
+    const [inlineStockId, setInlineStockId] = useState<number | null>(null);
+    const [inlineStockValue, setInlineStockValue] = useState('');
+    const [inlineStockBusy, setInlineStockBusy] = useState(false);
     const [actionPending, setActionPending] = useState(false);
     const listingActionGuard = useRef(false);
     const copyTokens = useRef(new Map<number, string>());
     useEffect(() => { setSelectedListings([]); setBulkAction(null); }, [products.current_page, products.data]);
+    const saveInlineStock = (product: Product) => {
+        if (inlineStockBusy) return;
+        const parsed = Number.parseInt(inlineStockValue, 10);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+            setInlineStockId(null);
+            return;
+        }
+        if (parsed === product.stock) {
+            setInlineStockId(null);
+            return;
+        }
+        setInlineStockBusy(true);
+        router.patch(route('seller.products.stock.update', product.id), { mode: 'set', quantity: parsed }, {
+            preserveScroll: true,
+            onSuccess: () => setInlineStockId(null),
+            onError: errors => setFilterError(Object.values(errors).join(' ')),
+            onFinish: () => setInlineStockBusy(false),
+        });
+    };
     const toggleListing = (id: number) => setSelectedListings(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
     const newToken = () => {
         const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -199,7 +222,11 @@ export default function SellerProducts({ products, categories, shop, filters = {
     const runBulk = () => {
         if (!bulkAction || !selectedListings.length || listingActionGuard.current) return;
         listingActionGuard.current = true; setActionPending(true); setFilterError('');
-        router.post(route('seller.products.bulk'), { action: bulkAction, product_ids: selectedListings }, { preserveScroll: true,
+        router.post(route('seller.products.bulk'), {
+            action: bulkAction,
+            product_ids: selectedListings,
+            ...(bulkAction === 'set_stock' ? { stock_value: Math.max(0, Number.parseInt(bulkStockValue, 10) || 0) } : {}),
+        }, { preserveScroll: true,
             onSuccess: () => { setSelectedListings([]); setBulkAction(null); },
             onError: errors => setFilterError(Object.values(errors).join(' ')),
             onFinish: () => { listingActionGuard.current = false; setActionPending(false); },
@@ -255,6 +282,30 @@ export default function SellerProducts({ products, categories, shop, filters = {
         colorId: string; // color ID or 'draft'
     } | null>(null);
     useBodyScrollLock(Boolean(isCreateOpen || editingProduct || stockProduct || productPendingRemoval || bulkAction || activePhotoPicker));
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('create') === '1') {
+            void openCreate();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || actionPending || isRemovingProduct) return;
+            if (activePhotoPicker) setActivePhotoPicker(null);
+            else if (stockProduct) setStockProduct(null);
+            else if (productPendingRemoval) setProductPendingRemoval(null);
+            else if (bulkAction) setBulkAction(null);
+            else if (isCreateOpen) setIsCreateOpen(false);
+            else if (editingProduct) setEditingProduct(null);
+            else if (inlineStockId !== null) setInlineStockId(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [activePhotoPicker, stockProduct, productPendingRemoval, bulkAction, isCreateOpen, editingProduct, inlineStockId, actionPending, isRemovingProduct]);
 
     // Draft Photo state for Create and Edit modals
     const [createDraftPhoto, setCreateDraftPhoto] = useState<{
@@ -2432,10 +2483,27 @@ export default function SellerProducts({ products, categories, shop, filters = {
                 {bulkResults.length > 0 && <section aria-label="Product action results" className="rounded-card border border-line-200 bg-white p-4 text-sm"><h2 className="mb-2 font-semibold text-ink-900">Selection results</h2><ul className="space-y-1 text-ink-700">{bulkResults.map(result => <li key={result.id}><strong className="font-semibold text-ink-900">{result.name}</strong>: {result.reason}</li>)}</ul></section>}
                 {selectedListings.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-card border border-line-200 bg-white px-4 py-3 text-sm">
                     <strong className="mr-2 font-semibold text-ink-900">{selectedListings.length} selected</strong>
+                    <button type="button" disabled={actionPending} onClick={() => setBulkAction('activate')} className={buttonClasses('secondary', 'sm')}>Activate</button>
+                    <button type="button" disabled={actionPending} onClick={() => setBulkAction('set_stock')} className={buttonClasses('secondary', 'sm')}>Set stock</button>
                     <button type="button" disabled={actionPending} onClick={() => setBulkAction('deactivate')} className={buttonClasses('secondary', 'sm')}>Deactivate</button>
                     <button type="button" disabled={actionPending} onClick={() => setBulkAction('delete')} className={buttonClasses('danger', 'sm')}>Delete</button>
                     <button type="button" disabled={actionPending} onClick={() => { setSelectedListings([]); setBulkAction(null); }} className={buttonClasses('ghost', 'sm')}>Clear selection</button>
-                    {bulkAction && <div className="w-full border-t border-line-200 pt-3" role="group" aria-label="Confirm product selection action"><p className="mb-3 text-ink-700">{bulkAction === 'delete' ? 'Products with unfinished orders will be skipped. Products with order history are archived instead of deleted.' : 'Selected listings stop accepting new orders. Existing orders and history stay.'}</p><div className="flex gap-2"><button type="button" disabled={actionPending} onClick={runBulk} className={buttonClasses('primary', 'sm')}>{actionPending ? 'Saving…' : 'Confirm selection'}</button><button type="button" disabled={actionPending} onClick={() => setBulkAction(null)} className={buttonClasses('secondary', 'sm')}>Cancel</button></div></div>}
+                    {bulkAction && <div className="w-full border-t border-line-200 pt-3" role="group" aria-label="Confirm product selection action">
+                        <p className="mb-3 text-ink-700">{bulkAction === 'delete'
+                            ? 'Products with unfinished orders will be skipped. Products with order history are archived instead of deleted.'
+                            : bulkAction === 'activate'
+                                ? 'Non-restricted selected listings become active for purchase.'
+                                : bulkAction === 'set_stock'
+                                    ? 'Set available stock for all selected non-variant listings.'
+                                    : 'Selected listings stop accepting new orders. Existing orders and history stay.'}</p>
+                        {bulkAction === 'set_stock' && (
+                            <label className="mb-3 flex items-center gap-2 text-xs font-semibold text-ink-700">
+                                New stock quantity
+                                <input type="number" min={0} max={1000000} value={bulkStockValue} onChange={e => setBulkStockValue(e.target.value)} className="w-28 rounded-control border border-line-300 px-2.5 py-1.5 text-sm tabular-nums" />
+                            </label>
+                        )}
+                        <div className="flex gap-2"><button type="button" disabled={actionPending} onClick={runBulk} className={buttonClasses('primary', 'sm')}>{actionPending ? 'Saving…' : 'Confirm selection'}</button><button type="button" disabled={actionPending} onClick={() => setBulkAction(null)} className={buttonClasses('secondary', 'sm')}>Cancel</button></div>
+                    </div>}
                 </div>}
 
                 <div className="overflow-hidden rounded-card border border-line-200 bg-white">
@@ -2495,14 +2563,39 @@ export default function SellerProducts({ products, categories, shop, filters = {
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink-900">{formatPrice(product.price)}</td>
                                                 <td className="px-4 py-3 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => product.variants?.combinations ? openEdit(product) : openStockEditor(product)}
-                                                        aria-label={`Update available stock for ${product.name}`}
-                                                        className={`inline-flex items-center gap-1 rounded-control border border-line-300 px-2 py-1 font-semibold tabular-nums hover:border-ink-400 hover:bg-surface-100 ${stockTone}`}
-                                                    >
-                                                        {product.stock}<ChevronRight className="h-3.5 w-3.5 text-ink-400" />
-                                                    </button>
+                                                    {inlineStockId === product.id && !product.variants?.combinations?.length ? (
+                                                        <form onSubmit={e => { e.preventDefault(); saveInlineStock(product); }} className="inline-flex items-center justify-end gap-1">
+                                                            <input
+                                                                type="number"
+                                                                min={0}
+                                                                max={1000000}
+                                                                autoFocus
+                                                                value={inlineStockValue}
+                                                                disabled={inlineStockBusy}
+                                                                aria-label={`Set stock for ${product.name}`}
+                                                                onChange={e => setInlineStockValue(e.target.value)}
+                                                                onBlur={() => saveInlineStock(product)}
+                                                                className="w-20 rounded-control border border-brand-500 px-2 py-1 text-right text-sm font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-brand-500"
+                                                            />
+                                                        </form>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (product.variants?.combinations?.length) {
+                                                                    openEdit(product);
+                                                                } else {
+                                                                    setInlineStockId(product.id);
+                                                                    setInlineStockValue(String(product.stock));
+                                                                }
+                                                            }}
+                                                            aria-label={`Update available stock for ${product.name}`}
+                                                            title={product.variants?.combinations?.length ? 'Edit option stock' : 'Click to edit stock inline'}
+                                                            className={`inline-flex items-center gap-1 rounded-control border border-line-300 px-2 py-1 font-semibold tabular-nums hover:border-ink-400 hover:bg-surface-100 ${stockTone}`}
+                                                        >
+                                                            {product.stock}<ChevronRight className="h-3.5 w-3.5 text-ink-400" />
+                                                        </button>
+                                                    )}
                                                     {(product.stock <= 5 || reserved > 0) && (
                                                         <p className="mt-1 whitespace-nowrap text-xs text-ink-600">{product.stock === 0 ? 'Sold out' : product.stock <= 5 ? 'Low stock' : `${reserved} reserved`}</p>
                                                     )}
