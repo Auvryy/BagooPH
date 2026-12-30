@@ -19,6 +19,12 @@ interface Props {
     filters: { status: string; search: string };
 }
 
+const formatStatus = (value?: string | null) => {
+    if (!value) return 'Unavailable';
+    const cleaned = value.replaceAll('_', ' ').toLowerCase();
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+};
+
 export default function ShopReviews({ shops, filters }: Props) {
     const [selected, setSelected] = useState<number | null>(null);
     const [search, setSearch] = useState(filters.search);
@@ -226,8 +232,8 @@ export default function ShopReviews({ shops, filters }: Props) {
                         <div className="min-w-0">
                             <h2 className="text-lg font-bold break-words">{shop.name}</h2>
                             <p className="text-sm text-slate-600 break-words">{shop.user?.name} · {shop.user?.email}</p>
-                            <p className="mt-2 text-sm">Account review: {shop.user?.kyc_status} · Account activity: {shop.user?.status}</p>
-                            <p className="text-sm">Shop review: {shop.review_status?.replaceAll('_', ' ') ?? 'Missing legacy provenance'} · Shop activity: {shop.status} · {shop.eligible ? 'Eligible for new work' : 'New work blocked'}</p>
+                            <p className="mt-2 text-sm">Account review: {formatStatus(shop.user?.kyc_status)} · Account activity: {formatStatus(shop.user?.status)}</p>
+                            <p className="text-sm">Shop review: {shop.review_status ? formatStatus(shop.review_status) : 'Missing legacy provenance'} · Shop activity: {formatStatus(shop.status)} · {shop.eligible ? 'Eligible for new work' : 'New work blocked'}</p>
                         </div>
                     </div>
                     <button type="button" onClick={() => selected === shop.id ? setSelected(null) : open(shop)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">{selected === shop.id ? 'Close details' : 'Review details'}</button>
