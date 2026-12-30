@@ -37,7 +37,7 @@ export default function CampaignTable({ campaigns, platform, onEdit, onAction, o
                             {owned && ['active', 'scheduled'].includes(campaign.state) && button(campaign, 'pause', 'Pause')}
                             {owned && campaign.state === 'paused' && button(campaign, 'resume', 'Resume')}
                             {owned && !ended && button(campaign, 'archive', 'End')}
-                            {platform && !owned && campaign.current_revision_id && !ended && button(campaign, campaign.suspended_at ? 'reinstate' : 'suspend', campaign.suspended_at ? 'Clear suspension' : 'Suspend')}
+                            {platform && !owned && campaign.current_revision_id && !terminal && button(campaign, campaign.suspended_at ? 'reinstate' : 'suspend', campaign.suspended_at ? 'Clear suspension' : 'Suspend')}
                             <Link href={route(`${platform ? 'admin' : 'seller'}.vouchers.show`, campaign.id)} className="min-h-8 rounded-control px-2 py-1.5 font-medium text-ink-900 underline decoration-line-300 underline-offset-4 hover:decoration-ink-900">History</Link>
                         </div>{terminal && !campaign.has_draft && <p className="mt-2 text-xs text-ink-500">Original history retained.</p>}</td>
                     </tr>;

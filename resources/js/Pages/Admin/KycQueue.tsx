@@ -566,6 +566,15 @@ export default function KycQueue({ applicants, filters, stats }: KycQueueProps) 
                                             <FileCheck className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                                             <p className="text-sm font-bold text-slate-600">No applicants matching criteria</p>
                                             <p className="text-xs">All applications in this filter have been processed.</p>
+                                            {selectedStatus === 'pending_approval' && stats.approved_count > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleFilterChange('approved', 'all')}
+                                                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                                                >
+                                                    View Approved ({stats.approved_count})
+                                                </button>
+                                            )}
                                         </td>
                                     </tr>
                                 ) : (

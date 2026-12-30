@@ -43,10 +43,27 @@ class VoucherCampaignService
         return Voucher::query();
     }
 
-    public function listing(User $actor, ?Shop $shop = null): array
+    public function listing(User $actor, ?Shop $shop = null, array $filters = []): array
     {
         $query = $this->authorizedQuery($actor, $shop);
-        $campaigns = (clone $query)->with(self::RELATIONS)->latest('id')->paginate(15)->withQueryString();
+        $filteredQuery = clone $query;
+        if (! empty($filters['search'])) {
+            $term = '%'.addcslashes(trim($filters['search']), '%_\\').'%';
+            $filteredQuery->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('code', 'like', $term));
+        }
+        if (($filters['issuer'] ?? 'all') === 'platform') {
+            $filteredQuery->where('issuer_type', 'platform');
+        } elseif (($filters['issuer'] ?? 'all') === 'shop') {
+            $filteredQuery->where('issuer_type', 'shop');
+        }
+        $statusFilter = $filters['status'] ?? 'all';
+        if ($statusFilter && $statusFilter !== 'all') {
+            $matchingIds = (clone $filteredQuery)->with(self::RELATIONS)->get()
+                ->filter(fn (Voucher $v) => $this->state($v) === $statusFilter)
+                ->pluck('id')->all();
+            $filteredQuery->whereIn('id', $matchingIds ?: [0]);
+        }
+        $campaigns = $filteredQuery->with(self::RELATIONS)->latest('id')->paginate(15)->withQueryString();
         $campaigns->through(fn (Voucher $voucher) => $this->present($voucher));
         $all = (clone $query)->with(['currentRevision.balance'])->get();
         $revisions = VoucherRevision::whereIn('voucher_id', (clone $query)->select('id'));

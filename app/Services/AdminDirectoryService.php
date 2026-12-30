@@ -19,6 +19,9 @@ class AdminDirectoryService
         $filters = Validator::make($input, [
             'search' => 'nullable|string|max:100',
             'role' => ['nullable', Rule::enum(UserRole::class)],
+            'status' => ['nullable', 'in:active,suspended,restricted,closed,pending_approval'],
+            'kyc_status' => ['nullable', 'in:pending_approval,approved,rejected,none'],
+            'sort' => ['nullable', 'in:newest,name_asc,name_desc,status'],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000', 'regex:/^[1-9][0-9]*$/D'],
         ])->validate();
 
@@ -28,15 +31,37 @@ class AdminDirectoryService
                 if (! empty($filters['role'])) {
                     $query->where('role', $filters['role']);
                 }
+                if (! empty($filters['status'])) {
+                    $query->where('status', $filters['status']);
+                }
+                if (! empty($filters['kyc_status'])) {
+                    $filters['kyc_status'] === 'none'
+                        ? $query->whereNull('kyc_status')
+                        : $query->where('kyc_status', $filters['kyc_status']);
+                }
                 if (($filters['search'] ?? '') !== '') {
                     $search = '%'.$filters['search'].'%';
                     $query->where(fn ($row) => $row->where('name', 'like', $search)->orWhere('email', 'like', $search));
+                }
+                $sort = $filters['sort'] ?? 'newest';
+                if ($sort === 'name_asc') {
+                    $query->orderBy('name')->orderBy('id');
+                } elseif ($sort === 'name_desc') {
+                    $query->orderByDesc('name')->orderByDesc('id');
+                } elseif ($sort === 'status') {
+                    $query->orderBy('status')->orderBy('name');
                 }
 
                 // The directory needs no shop, identity evidence or full account payload.
                 return $this->paginate($query, $filters, $path, ['id', 'name', 'email', 'role', 'phone', 'city', 'status', 'kyc_status']);
             },
-            'filters' => ['search' => $filters['search'] ?? '', 'role' => $filters['role'] ?? ''],
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'role' => $filters['role'] ?? '',
+                'status' => $filters['status'] ?? '',
+                'kyc_status' => $filters['kyc_status'] ?? '',
+                'sort' => $filters['sort'] ?? 'newest',
+            ],
             'activityBaseUrl' => $path,
         ];
     }

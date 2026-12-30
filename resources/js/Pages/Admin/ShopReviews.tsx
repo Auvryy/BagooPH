@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import ShopReviewHistory, { ShopDecision } from '@/Components/ShopReviewHistory';
@@ -20,18 +20,34 @@ interface Props {
 export default function ShopReviews({ shops, filters }: Props) {
     const [selected, setSelected] = useState<number | null>(null);
     const [search, setSearch] = useState(filters.search);
+    const [status, setStatus] = useState(filters.status);
+    useEffect(() => { setStatus(filters.status); setSearch(filters.search); }, [filters.status, filters.search]);
     const form = useForm({ review_token: '', evidence_confirmed: false, reason: '' });
     const open = (shop: ReviewShop) => { setSelected(shop.id); form.setData({ review_token: shop.review_token, evidence_confirmed: false, reason: '' }); form.clearErrors(); };
-    const filter = (status: string) => router.get(route('admin.shops.index'), { status, search }, { preserveState: false });
+    const filter = (nextStatus: string) => { setStatus(nextStatus); router.get(route('admin.shops.index'), { status: nextStatus, search }, { preserveState: false }); };
+    const statusOptions = { pending_approval: 'Pending', approved: 'Approved', rejected: 'Rejected', legacy: 'Legacy — needs review', all: 'All shops' };
 
     return <DashboardLayout title="Shop reviews" subtitle="Review each shop independently of the seller account.">
         <Head title="Shop reviews" />
-        <form onSubmit={e => { e.preventDefault(); filter(filters.status); }} className="mb-5 flex flex-wrap gap-3">
+        <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Shop review statuses">
+            {Object.entries(statusOptions).map(([value, label]) => (
+                <button
+                    key={value}
+                    type="button"
+                    aria-pressed={status === value}
+                    onClick={() => filter(value)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${status === value ? 'border-[#E00D42] bg-[#E00D42] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+                >
+                    {label}
+                </button>
+            ))}
+        </div>
+        <form onSubmit={e => { e.preventDefault(); filter(status); }} className="mb-5 flex flex-wrap gap-3">
             <label className="sr-only" htmlFor="shop-review-search">Search shop or seller email</label>
             <input id="shop-review-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Shop name or seller email" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2" />
             <label className="sr-only" htmlFor="shop-review-status">Review state</label>
-            <select id="shop-review-status" value={filters.status} onChange={e => filter(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2">
-                {Object.entries({ pending_approval: 'Pending', approved: 'Approved', rejected: 'Rejected', legacy: 'Legacy — needs review', all: 'All shops' }).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <select id="shop-review-status" value={status} onChange={e => filter(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2">
+                {Object.entries(statusOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             <button className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">Search</button>
         </form>
@@ -74,6 +90,8 @@ export default function ShopReviews({ shops, filters }: Props) {
                         <p className="mt-1">When a new seller signs up, their shop appears here. Check its documents and approve it before it can sell.</p></>}
             </div>}
         </div>
-        <nav aria-label="Shop review pages" className="mt-5 flex flex-wrap gap-2">{shops.links.map((link, index) => link.url ? <Link key={index} href={link.url} aria-current={link.active ? 'page' : undefined} className={`rounded-lg border border-slate-300 px-3 py-2 text-sm ${link.active ? 'border-brand-500 bg-brand-50 text-brand-700' : 'bg-white'}`} dangerouslySetInnerHTML={{ __html: link.label }} /> : <span key={index} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-400" dangerouslySetInnerHTML={{ __html: link.label }} />)}</nav>
+        {shops.total > 0 && shops.links.length > 3 && (
+            <nav aria-label="Shop review pages" className="mt-5 flex flex-wrap gap-2">{shops.links.map((link, index) => link.url ? <Link key={index} href={link.url} aria-current={link.active ? 'page' : undefined} className={`rounded-lg border border-slate-300 px-3 py-2 text-sm ${link.active ? 'border-brand-500 bg-brand-50 text-brand-700' : 'bg-white'}`} dangerouslySetInnerHTML={{ __html: link.label }} /> : <span key={index} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-400" dangerouslySetInnerHTML={{ __html: link.label }} />)}</nav>
+        )}
     </DashboardLayout>;
 }

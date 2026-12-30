@@ -15,6 +15,9 @@ interface Props {
     filters: {
         search?: string;
         role?: string;
+        status?: string;
+        kyc_status?: string;
+        sort?: string;
     };
 }
 
@@ -23,14 +26,21 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
     const [pending, setPending] = useState(false);
     const busy = useRef(false);
     const { errors } = usePage<PageProps>().props;
-    useEffect(() => { setSearch(filters.search || ''); }, [filters.search, filters.role]);
+    useEffect(() => { setSearch(filters.search || ''); }, [filters.search, filters.role, filters.status, filters.kyc_status, filters.sort]);
 
-    const load = (role = filters.role) => {
+    const load = (overrides: { role?: string; status?: string; kyc_status?: string; sort?: string } = {}) => {
         if (busy.current) return;
         busy.current = true; setPending(true);
         const query = new URLSearchParams();
         if (search.trim()) query.set('search', search.trim());
-        if (role) query.set('role', role);
+        const nextRole = overrides.role !== undefined ? overrides.role : (filters.role || '');
+        const nextStatus = overrides.status !== undefined ? overrides.status : (filters.status || '');
+        const nextKyc = overrides.kyc_status !== undefined ? overrides.kyc_status : (filters.kyc_status || '');
+        const nextSort = overrides.sort !== undefined ? overrides.sort : (filters.sort || 'newest');
+        if (nextRole) query.set('role', nextRole);
+        if (nextStatus) query.set('status', nextStatus);
+        if (nextKyc) query.set('kyc_status', nextKyc);
+        if (nextSort && nextSort !== 'newest') query.set('sort', nextSort);
         const finish = () => { busy.current = false; setPending(false); };
         void visitPortal(activityBaseUrl + (query.size ? `?${query}` : ''), {
             only: adminDirectoryProps('users'), preserveState: true,
@@ -44,7 +54,7 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
     };
 
     const handleRoleFilter = (role?: string) => {
-        load(role);
+        load({ role: role ?? '' });
     };
 
     const roles: { value: string; label: string }[] = [
@@ -82,19 +92,42 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                         </div>
                         <button disabled={pending} className={buttonClasses('secondary')}>{pending ? 'Searching…' : 'Search'}</button>
                     </form>
-                    <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by role">
-                        {roles.map(({ value, label }) => (
-                            <button
-                                key={value || 'all'}
-                                type="button"
-                                disabled={pending}
-                                aria-pressed={(filters.role || '') === value}
-                                onClick={() => handleRoleFilter(value)}
-                                className={`h-9 whitespace-nowrap rounded-control px-3 text-[13px] font-semibold disabled:opacity-60 ${(filters.role || '') === value ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-surface-100'}`}
-                            >
-                                {label}
-                            </button>
-                        ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by role">
+                            {roles.map(({ value, label }) => (
+                                <button
+                                    key={value || 'all'}
+                                    type="button"
+                                    disabled={pending}
+                                    aria-pressed={(filters.role || '') === value}
+                                    onClick={() => handleRoleFilter(value)}
+                                    className={`h-9 whitespace-nowrap rounded-control px-3 text-[13px] font-semibold disabled:opacity-60 ${(filters.role || '') === value ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-surface-100'}`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        <select aria-label="Filter by account status" value={filters.status || ''} disabled={pending} onChange={e => load({ status: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white px-2.5 text-xs font-medium text-ink-800">
+                            <option value="">All statuses</option>
+                            <option value="active">Active</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="restricted">Restricted</option>
+                            <option value="pending_approval">Pending</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                        <select aria-label="Filter by KYC status" value={filters.kyc_status || ''} disabled={pending} onChange={e => load({ kyc_status: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white px-2.5 text-xs font-medium text-ink-800">
+                            <option value="">All KYC</option>
+                            <option value="approved">Approved</option>
+                            <option value="pending_approval">Pending KYC</option>
+                            <option value="rejected">Rejected</option>
+                            <option value="none">Not started</option>
+                        </select>
+                        <select aria-label="Sort users" value={filters.sort || 'newest'} disabled={pending} onChange={e => load({ sort: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white px-2.5 text-xs font-medium text-ink-800">
+                            <option value="newest">Newest first</option>
+                            <option value="name_asc">Name A–Z</option>
+                            <option value="name_desc">Name Z–A</option>
+                            <option value="status">Status</option>
+                        </select>
                     </div>
                 </div>
                 {Object.keys(errors).length > 0 && <div role="alert" className="text-[13px] text-brand-700">{Object.entries(errors).map(([key, message]) => <p key={key}>{message}</p>)}</div>}

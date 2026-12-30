@@ -82,7 +82,7 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
     }, [flash.success, flash.error]);
 
     const user = auth.user;
-    const financialReturn = ['Returns/Liability', 'Returns/Liabilities', 'Finance/ShipmentReview', 'Finance/ShipmentOutcome'].includes(component);
+    const financialReturn = ['Returns/Liability', 'Returns/Liabilities', 'Finance/LossQueue', 'Finance/ShipmentReview', 'Finance/ShipmentOutcome'].includes(component);
     const role = user?.role || 'buyer';
     const adminArea = role === 'admin' ? adminAreaTabs(component, { returnLiabilities: Boolean(user?.canManageReturnLiabilities), financialReturn }) : null;
     const accountSubPage = url.split('?')[0].match(/^\/admin\/users\/(\d+)\/(activity|closure|identity-corrections)$/);
@@ -128,6 +128,7 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                 { name: 'Shop reviews', href: route('admin.shops.index'), icon: Store, current: component === 'Admin/ShopReviews' },
                 { name: 'KYC Queue', href: route('admin.kyc.index'), icon: ShieldCheck, current: component.startsWith('Admin/Kyc') || route().current('admin.kyc.*') || url.startsWith('/admin/kyc') },
                 { name: 'Users', href: route('admin.users'), icon: Users, current: component.startsWith('Admin/Users') || component === 'Admin/AccountContext' || route().current('admin.users*') || url.startsWith('/admin/users') },
+                { name: 'Identity corrections', href: '/admin/identity-corrections', icon: UserIcon, current: component === 'Admin/IdentityCorrections' || component === 'Governance/IdentityCorrection' || url.startsWith('/admin/identity-corrections') },
                 { name: 'Review requests', href: route('admin.account-reviews.index'), icon: ShieldCheck, current: component.startsWith('Admin/AccountReview') },
                 { name: 'Products', href: route('admin.products'), icon: Package, current: component.startsWith('Admin/Products') || route().current('admin.products*') || url.startsWith('/admin/products') },
                 { name: 'Sale events', href: route('admin.sale-events.index'), icon: CalendarClock, current: component.startsWith('Admin/SaleEvents/') },

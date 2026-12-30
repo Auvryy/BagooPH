@@ -17,7 +17,20 @@ class VoucherCampaignController extends Controller
 
     public function index(Request $request, VoucherCampaignService $campaigns): Response
     {
-        return Inertia::render('Admin/Vouchers', $campaigns->listing($request->user()));
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', 'max:32'],
+            'issuer' => ['nullable', 'in:all,platform,shop'],
+        ]);
+
+        return Inertia::render('Admin/Vouchers', [
+            ...$campaigns->listing($request->user(), null, $filters),
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'status' => $filters['status'] ?? 'all',
+                'issuer' => $filters['issuer'] ?? 'all',
+            ],
+        ]);
     }
 
     public function show(Request $request, Voucher $voucher, VoucherCampaignService $campaigns): Response
