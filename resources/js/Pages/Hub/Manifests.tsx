@@ -10,6 +10,7 @@ import { nextTransferHubs, transferSteps } from '@/utils/hubWorkspace';
 import { QRCodeSVG } from 'qrcode.react';
 import { CapacityMeter, HandlingFields, HandlingSummary, emptyHandling, type Handling } from '@/Components/Logistics/CargoHandling';
 import WaybillCamera from '@/Components/WaybillCamera';
+import { useBarcodeWedge } from '@/hooks/useBarcodeWedge';
 import SharedTripPanel, { type SharedTrip, type TripManifest } from '@/Components/Logistics/SharedTripPanel';
 import TransportArrival, { type TransportArrivalState } from '@/Components/Logistics/TransportArrival';
 import TransportLoss, { type TransportLossState } from '@/Components/Logistics/TransportLoss';
@@ -29,6 +30,7 @@ interface Detail extends Manifest {
     wholeTransportLoss?: TransportLossState | null;
     cargoCapacity?: { weight_kg: number | null; max_weight_kg: number; loose_count: number; count: number } | null;
     motherBags?: { id: string; reference: string; seal_number: string; status: string }[];
+    loadableMotherBags?: { id: string; reference: string; seal_number: string | null; version: number; parcels_count: number }[];
     canManage: boolean; canClose: boolean; canLoad: boolean; canReceive: boolean;
     reviewedHold?: boolean;
     parcels: Array<{ cargo_mode?: string | null; handling?: Handling | null; id: number; tracking_number: string; included: boolean; status: string; received_at: string | null; receipt_condition: string | null;
@@ -59,6 +61,15 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
     const [search, setSearch] = useState('');
     const [manifestCategory, setManifestCategory] = useState<'all' | 'draft' | 'sealed' | 'transit' | 'closed'>('all');
     const [returnSearch, setReturnSearch] = useState('');
+    const [bagTagInput, setBagTagInput] = useState('');
+    const [bagSealInput, setBagSealInput] = useState('');
+    const [bagLoadBusy, setBagLoadBusy] = useState(false);
+    const [bagLoadError, setBagLoadError] = useState<string | null>(null);
+    const [autoCloseOnReceive, setAutoCloseOnReceive] = useState(true);
+    const [lastScanError, setLastScanError] = useState<string | null>(null);
+    const outboundInputRef = useRef<HTMLInputElement | null>(null);
+    const receivingInputRef = useRef<HTMLInputElement | null>(null);
+    const bagTagInputRef = useRef<HTMLInputElement | null>(null);
     const selectReturn = (item: NonNullable<Props['buyerReturns']>[number]) => creation.setData({ ...creation.data, buyer_return_case_id: String(item.id), buyer_return_recovery_id: item.recovery_id ? String(item.recovery_id) : '', source_hub_id: String(item.source_hub_id), destination_hub_id: String(item.destination_hub_id), vehicle_id: '' });
     const draftCount = manifests.data.filter(item => item.status === 'draft').length;
     const sealedCount = manifests.data.filter(item => item.status === 'sealed').length;
@@ -82,7 +93,7 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
     const hasCorrections = Boolean(selected?.correctiveReceipts?.length);
     const receiptCounts = selected?.receiptCounts;
     useEffect(() => creation.setData('creation_token', creationToken ?? ''), [creationToken]);
-    useEffect(() => { setBarcode(''); setNotes(''); setErrors({}); setCargoMode(''); setHandling(emptyHandling()); }, [selected?.id]);
+    useEffect(() => { setBarcode(''); setNotes(''); setErrors({}); setLastScanError(null); setBagLoadError(null); setBagTagInput(''); setBagSealInput(''); setCargoMode(''); setHandling(emptyHandling()); }, [selected?.id]);
     const sourceHub = hubs.find(hub => String(hub.id) === creation.data.source_hub_id);
     const destinationHub = hubs.find(hub => String(hub.id) === creation.data.destination_hub_id);
     const sendingHubs = hubs.filter(hub => sourceHubIds.includes(hub.id));
@@ -98,18 +109,117 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
         if (creation.processing) return;
         creation.post(basePath, { preserveScroll: true, onSuccess: () => creation.reset('source_hub_id', 'destination_hub_id', 'vehicle_id') });
     };
-    const command = (action: string, fields: Record<string, string | number | ReturnType<typeof emptyHandling>> = {}) => {
+    const focusActiveWaybill = () => {
+        if (typeof window === 'undefined' || !selected) return;
+        window.requestAnimationFrame(() => {
+            if (selected.status === 'dispatched' && selected.canReceive) {
+                receivingInputRef.current?.focus();
+            } else if (selected.status === 'draft' && selected.canLoad) {
+                outboundInputRef.current?.focus();
+            }
+        });
+    };
+    const command = (action: string, fields: Record<string, string | number | boolean | ReturnType<typeof emptyHandling>> = {}) => {
         if (!selected || pending.current) return;
         pending.current = true;
         setBusy(true);
         setErrors({});
+        setLastScanError(null);
         router.post(basePath + '/' + selected.id + '/' + action, { version: selected.version, request_token: commandToken, notes, ...fields }, {
             preserveScroll: true,
-            onError: (value) => setErrors(value),
-            onSuccess: () => { setBarcode(''); setNotes(''); setHandling(emptyHandling()); },
-            onFinish: () => { pending.current = false; setBusy(false); },
+            onError: (value) => {
+                setErrors(value);
+                if (action === 'load' || action === 'receive') {
+                    setBarcode('');
+                    const firstMsg = Object.values(value).filter(Boolean).join(' ');
+                    setLastScanError(firstMsg || 'Scan could not be recorded.');
+                }
+            },
+            onSuccess: () => {
+                setBarcode('');
+                setNotes('');
+                setHandling(emptyHandling());
+                setLastScanError(null);
+            },
+            onFinish: () => {
+                pending.current = false;
+                setBusy(false);
+                if (action === 'load' || action === 'receive') {
+                    focusActiveWaybill();
+                }
+            },
         });
     };
+    const loadSealedBag = (bagRef: string, sealNum: string) => {
+        if (!selected || pending.current) return;
+        const normalizedRef = bagRef.trim().toUpperCase();
+        const match = (selected.loadableMotherBags ?? []).find(item => item.reference.toUpperCase() === normalizedRef);
+        if (!match) {
+            setBagLoadError(`No sealed, unmanifested bag matching "${normalizedRef}" is ready for this route.`);
+            return;
+        }
+        const effectiveSeal = sealNum.trim() || match.seal_number || '';
+        if (!effectiveSeal) {
+            setBagLoadError('Enter or scan the bag tamper seal number before loading.');
+            return;
+        }
+        pending.current = true;
+        setBagLoadBusy(true);
+        setBagLoadError(null);
+        const motherBagBase = basePath.startsWith('/hub') ? '/hub/mother-bags' : '/mother-bags';
+        router.post(`${motherBagBase}/${match.id}/load`, {
+            manifest_id: selected.id,
+            version: match.version,
+            barcode: match.reference,
+            seal_number: effectiveSeal,
+            request_token: crypto.randomUUID(),
+        }, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setBagTagInput('');
+                setBagSealInput('');
+                setBagLoadError(null);
+            },
+            onError: (errs) => {
+                setBagLoadError(Object.values(errs).filter(Boolean).join(' ') || 'Could not load sealed Mother Bag.');
+            },
+            onFinish: () => {
+                pending.current = false;
+                setBagLoadBusy(false);
+                window.requestAnimationFrame(() => bagTagInputRef.current?.focus());
+            },
+        });
+    };
+    const isReceivingWedge = Boolean(selected && selected.status === 'dispatched' && selected.canReceive);
+    const isOutboundWedge = Boolean(selected && selected.status === 'draft' && selected.canLoad && !hasCorrections && !selected.reviewedHold);
+    useBarcodeWedge({
+        enabled: isReceivingWedge || isOutboundWedge,
+        primaryInputId: isReceivingWedge ? 'manifest-receiving-waybill' : 'manifest-outbound-waybill',
+        onScan: (code) => {
+            const trimmed = code.trim();
+            if (!trimmed) return;
+            if (isOutboundWedge && /^(BAG|RMB)-/i.test(trimmed)) {
+                setBagTagInput(trimmed.toUpperCase());
+                const match = (selected?.loadableMotherBags ?? []).find(item => item.reference.toUpperCase() === trimmed.toUpperCase());
+                if (match?.seal_number) {
+                    setBagSealInput(match.seal_number);
+                    loadSealedBag(match.reference, match.seal_number);
+                } else {
+                    window.requestAnimationFrame(() => bagTagInputRef.current?.focus());
+                }
+                return;
+            }
+            if (isReceivingWedge) {
+                command('receive', {
+                    barcode: trimmed,
+                    condition: 'intact',
+                    auto_close: autoCloseOnReceive && Boolean(selected?.canClose && !selected.discrepancies.length && !selected.reviewedHold),
+                });
+            } else if (isOutboundWedge) {
+                command('load', { barcode: trimmed, ...(cargoMode ? { cargo_mode: cargoMode, handling } : {}) });
+            }
+        },
+    });
     const fieldError = (message?: string) => message ? <p role="alert" className="mt-1 text-xs font-medium text-red-700">{message}</p> : null;
 
     return (
@@ -379,7 +489,7 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
                                         <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
                                         <span className="truncate">{manifest.destination.name}</span>
                                     </p>
-                                    <p className="mt-0.5 text-xs text-ink-600">{manifest.vehicle_plate} · {manifest.included_count} parcels</p>
+                                    <p className="mt-0.5 text-xs text-ink-600">{manifest.vehicle_plate} · {manifest.included_count} {manifest.included_count === 1 ? 'parcel' : 'parcels'}</p>
                                 </Link>
                             ))}
                             {!visibleManifests.length && manifests.data.length > 0 && (
@@ -532,6 +642,67 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
                                                 ))}
                                             </ul>
                                         )}
+                                        {selected.status === 'draft' && selected.canLoad && !hasCorrections && !selected.reviewedHold && (
+                                            <div className="mt-3 border-t border-line-200 pt-3 space-y-3">
+                                                <form
+                                                    onSubmit={event => { event.preventDefault(); loadSealedBag(bagTagInput, bagSealInput); }}
+                                                    className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                                                >
+                                                    <label className="text-xs font-semibold text-ink-900">
+                                                        Scan sealed Mother Bag tag
+                                                        <input
+                                                            ref={bagTagInputRef}
+                                                            autoComplete="off"
+                                                            spellCheck={false}
+                                                            placeholder="BAG-..."
+                                                            readOnly={bagLoadBusy}
+                                                            className={`${inputClass} tabular-nums`}
+                                                            value={bagTagInput}
+                                                            onChange={event => setBagTagInput(event.target.value)}
+                                                        />
+                                                    </label>
+                                                    <label className="text-xs font-semibold text-ink-900">
+                                                        Seal number
+                                                        <input
+                                                            autoComplete="off"
+                                                            spellCheck={false}
+                                                            placeholder="SL-..."
+                                                            readOnly={bagLoadBusy}
+                                                            className={`${inputClass} tabular-nums`}
+                                                            value={bagSealInput}
+                                                            onChange={event => setBagSealInput(event.target.value)}
+                                                        />
+                                                    </label>
+                                                    <button
+                                                        type="submit"
+                                                        disabled={bagLoadBusy || !bagTagInput.trim()}
+                                                        className={`${buttonClass} h-[34px]`}
+                                                    >
+                                                        {bagLoadBusy ? 'Loading…' : 'Load bag'}
+                                                    </button>
+                                                </form>
+                                                {bagLoadError && (
+                                                    <p role="alert" className="rounded-control border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{bagLoadError}</p>
+                                                )}
+                                                {!!selected.loadableMotherBags?.length && (
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="text-xs font-medium text-ink-600">Ready to load:</span>
+                                                        {selected.loadableMotherBags.map(readyBag => (
+                                                            <button
+                                                                key={readyBag.id}
+                                                                type="button"
+                                                                disabled={bagLoadBusy}
+                                                                onClick={() => loadSealedBag(readyBag.reference, readyBag.seal_number ?? '')}
+                                                                className="inline-flex items-center gap-1.5 rounded-chip border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition cursor-pointer disabled:opacity-50"
+                                                            >
+                                                                <span className="tabular-nums">{readyBag.reference}</span>
+                                                                <span className="text-brand-600">({readyBag.parcels_count})</span>
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                     </section>
                                 ) : null}
 
@@ -553,10 +724,15 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
                                                 <label className="block text-xs font-semibold text-slate-700">Cargo type<select className={inputClass} value={cargoMode} onChange={event => setCargoMode(event.target.value)} disabled={busy}><option value="">Historical individual parcel</option><option value="loose">Loose cargo — over 15 kg or a side over 60 cm</option></select></label>
                                                 {cargoMode === 'loose' && <HandlingFields value={handling} onChange={setHandling} disabled={busy} required />}
                                             </div>}
+                                            {lastScanError && (
+                                                <div role="alert" className="mb-3 rounded-control border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+                                                    {lastScanError}
+                                                </div>
+                                            )}
                                             <form onSubmit={event => { event.preventDefault(); command('load', { barcode, ...(cargoMode ? { cargo_mode: cargoMode, handling } : {}) }); }} className="flex flex-wrap items-end gap-3">
                                                 <label className="min-w-0 flex-1 text-xs font-bold text-ink-900">
                                                     Actual outbound waybill
-                                                    <input required maxLength={255} disabled={busy} autoComplete="off" spellCheck={false} className={inputClass} value={barcode} onChange={event => setBarcode(event.target.value)} />
+                                                    <input id="manifest-outbound-waybill" ref={outboundInputRef} required maxLength={255} readOnly={busy} aria-busy={busy} autoComplete="off" spellCheck={false} className={inputClass} value={barcode} onChange={event => setBarcode(event.target.value)} />
                                                 </label>
                                                 <button disabled={busy} className={buttonClass}>Record outbound scan</button>
                                             </form>
@@ -565,13 +741,26 @@ export default function Manifests({ manifests, selectedManifest: selected, canCr
                                 )}
 
                                 {selected.status === 'dispatched' && selected.canReceive && (
-                                    <form onSubmit={event => { event.preventDefault(); command('receive', { barcode, condition: 'intact' }); }} className="flex flex-wrap items-end gap-3">
-                                        <label className="min-w-0 flex-1 text-xs font-bold text-ink-900">
-                                            Actual arriving waybill
-                                            <input required maxLength={255} disabled={busy} autoComplete="off" spellCheck={false} className={inputClass} value={barcode} onChange={event => setBarcode(event.target.value)} />
-                                        </label>
-                                        <button disabled={busy} className={buttonClass}>Record parcel receipt</button>
-                                    </form>
+                                    <div className="space-y-2.5">
+                                        {lastScanError && (
+                                            <div role="alert" className="rounded-control border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+                                                {lastScanError}
+                                            </div>
+                                        )}
+                                        <form onSubmit={event => { event.preventDefault(); command('receive', { barcode, condition: 'intact', auto_close: autoCloseOnReceive && Boolean(selected.canClose && !selected.discrepancies.length && !selected.reviewedHold) }); }} className="flex flex-wrap items-end gap-3">
+                                            <label className="min-w-0 flex-1 text-xs font-bold text-ink-900">
+                                                Actual arriving waybill
+                                                <input id="manifest-receiving-waybill" ref={receivingInputRef} autoFocus required maxLength={255} readOnly={busy} aria-busy={busy} autoComplete="off" spellCheck={false} className={inputClass} value={barcode} onChange={event => setBarcode(event.target.value)} />
+                                            </label>
+                                            <button disabled={busy} className={buttonClass}>Record parcel receipt</button>
+                                        </form>
+                                        {selected.canClose && !selected.discrepancies.length && !selected.reviewedHold && (
+                                            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
+                                                <input type="checkbox" checked={autoCloseOnReceive} onChange={event => setAutoCloseOnReceive(event.target.checked)} className="rounded-chip border-line-300 text-brand-500 focus:ring-brand-500" />
+                                                Auto-close manifest when last expected parcel is received
+                                            </label>
+                                        )}
+                                    </div>
                                 )}
 
                                 {selected.status !== 'closed' && (selected.canManage || selected.canLoad || selected.canReceive) && (

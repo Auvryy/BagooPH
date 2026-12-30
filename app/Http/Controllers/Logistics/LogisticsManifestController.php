@@ -119,6 +119,15 @@ class LogisticsManifestController extends Controller
                 'wholeTransportLoss' => app(WholeTransportLossService::class)->presentation($actor, $selected, $request->is('hub/*') ? '/hub/manifests' : '/manifests'),
                 'motherBags' => MotherBag::where('manifest_id', $selected->id)->orderBy('created_at')
                     ->get(['id', 'reference', 'seal_number', 'status']),
+                'loadableMotherBags' => ($selected->status === 'draft' && $actor->isLogistics() && $this->eligibility->canScan($actor, $source))
+                    ? MotherBag::where('source_hub_id', $selected->source_hub_id)
+                        ->where('destination_hub_id', $selected->destination_hub_id)
+                        ->where('status', 'sealed')
+                        ->whereNull('manifest_id')
+                        ->withCount(['parcels' => fn ($q) => $q->whereNull('removed_at')])
+                        ->orderBy('created_at')
+                        ->get(['id', 'reference', 'seal_number', 'version'])
+                    : [],
                 'cargoCapacity' => app(CargoHandlingService::class)->available() ? app(CargoHandlingService::class)->manifestCapacity($selected) : null,
                 'reviewedHold' => app(HandoverHoldService::class)->manifestParcelIds($selected) !== [],
                 'canManage' => $this->service->handlesCargoAtHub($actor, $source),
