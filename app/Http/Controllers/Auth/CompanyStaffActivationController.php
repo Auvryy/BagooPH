@@ -16,7 +16,9 @@ class CompanyStaffActivationController extends Controller
 {
     public function show(Request $request)
     {
-        abort_unless($request->user()->must_change_password, 409, 'Your temporary password was already replaced.');
+        if (! $request->user()->must_change_password) {
+            return redirect()->route('dashboard')->with('info', 'Your account password is already active.');
+        }
 
         $assignment = DB::table('company_staff_provisions')->join('logistics_companies', 'logistics_companies.id', '=', 'company_staff_provisions.logistics_company_id')
             ->join('logistics_hubs', 'logistics_hubs.id', '=', 'company_staff_provisions.hub_id')->where('company_staff_provisions.user_id', $request->user()->id)

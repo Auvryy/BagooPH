@@ -101,7 +101,7 @@ export default function AdminLogin({ status, canResetPassword }: Props) {
                             type={showPassword ? 'text' : 'password'}
                             name="password"
                             value={data.password}
-                            className="w-full pl-9 pr-10 py-2.5 text-xs bg-white border border-slate-300 rounded-lg focus:border-amber-600 focus:ring-1 focus:ring-amber-600 outline-hidden font-sans transition text-slate-900 placeholder-slate-500"
+                            className="w-full pl-9 pr-12 py-2.5 text-xs bg-white border border-slate-300 rounded-lg focus:border-amber-600 focus:ring-1 focus:ring-amber-600 outline-hidden font-sans transition text-slate-900 placeholder-slate-500"
                             placeholder="••••••••••••"
                             autoComplete="current-password"
                             onChange={(e) => setData('password', e.target.value)}
@@ -110,7 +110,8 @@ export default function AdminLogin({ status, canResetPassword }: Props) {
                         <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-700 transition"
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-700 transition cursor-pointer"
                             title={showPassword ? 'Hide password' : 'Show password'}
                         >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

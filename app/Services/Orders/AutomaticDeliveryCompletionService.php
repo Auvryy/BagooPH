@@ -46,7 +46,9 @@ class AutomaticDeliveryCompletionService
             }
             $before = DeliveryCheckpoint::state($parcel);
             $order->update(['status' => 'completed']);
-            $completion = DeliveryCheckpoint::record($parcel, 'delivery_completed', actor: $actor,
+            $completion = DeliveryCheckpoint::record($parcel, 'delivery_completed',
+                location: $proof->location_name ?: ($parcel->delivery_address ?: 'Recipient doorstep'),
+                actor: $actor,
                 notes: 'Order completed automatically after verified recipient handover. Delivery evidence: '.$proof->record_reference,
                 barcodeScanned: $proof->barcode_scanned,
                 evidence: ['source_state' => $before, 'target_state' => DeliveryCheckpoint::state($parcel),

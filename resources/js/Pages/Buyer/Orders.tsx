@@ -32,7 +32,7 @@ export default function BuyerOrders({ orders, canUsePortal, orderCounts, current
                     <button type="button" onClick={refresh} disabled={refreshing} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-50">{refreshing ? 'Refreshing…' : 'Refresh tracking'}</button>
                 </div>
                 {refreshError && <p role="alert" className="text-sm text-red-700">{refreshError}</p>}
-                <nav aria-label="Order stages" className="flex gap-2 overflow-x-auto rounded-xl border border-slate-300 bg-white p-2 text-xs">
+                <nav aria-label="Order stages" className="flex flex-wrap gap-1.5 rounded-xl border border-slate-300 bg-white p-2 text-xs">
                     {buyerOrderStages.map(stage => <Link key={stage.id} href={route('buyer.orders.index', { order_status: stage.id })} preserveScroll className={`whitespace-nowrap rounded-lg px-3 py-2 font-semibold ${currentOrderStatus === stage.id ? 'bg-[#E00D42] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{stage.label} ({orderCounts[stage.id] ?? 0})</Link>)}
                 </nav>
                 {!orders.data.length && <p className="rounded-xl border border-slate-300 bg-white p-5 text-slate-600">No recorded orders in this stage.</p>}

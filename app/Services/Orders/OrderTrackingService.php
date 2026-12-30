@@ -185,7 +185,11 @@ class OrderTrackingService
             'history' => $history && $parcel ? $parcel->checkpoints->filter(fn ($event) => $event->source_checkpoint_id === null && isset(self::EVENTS[$event->checkpoint_type]))
                 ->sortBy([['created_at', 'asc'], ['id', 'asc']])->map(fn ($event) => [
                     'id' => $event->id, 'type' => $event->checkpoint_type, 'label' => self::EVENTS[$event->checkpoint_type],
-                    'location' => $event->hub?->name ?: ($event->location_name ?: 'Location not recorded'),
+                    'location' => $event->hub?->name
+                        ?: ((in_array($event->checkpoint_type, ['delivered', 'doorstep_handover', 'delivery_completed', 'buyer_confirmed', 'buyer_completed'], true)
+                            && $event->location_name && $parcel->pickup_store_name && $event->location_name === $parcel->pickup_store_name)
+                            ? ($parcel->delivery_address ?: 'Recipient doorstep')
+                            : ($event->location_name ?: 'Location not recorded')),
                     'created_at' => $event->created_at?->toIso8601String(),
                 ])->values()->all() : [],
             'failure' => $this->failure($parcel),

@@ -14,6 +14,7 @@ interface Checkpoint {
 interface ParcelData {
     tracking_number: string;
     status: string;
+    status_label?: string;
     delivery_recipient_name: string;
     delivery_phone: string;
     delivery_address: string;
@@ -66,7 +67,7 @@ function JourneyProgress({ stage }: { stage: number }) {
                         <span aria-hidden="true" className={`block h-1.5 rounded-full ${done || current ? 'bg-brand-500' : 'bg-line-200'}`} />
                         <span className={`mt-2 flex items-center gap-1 text-xs leading-4 sm:text-[13px] ${current ? 'font-semibold text-brand-600' : done ? 'text-ink-700' : 'text-ink-500'}`}>
                             {done && <Check className="hidden h-3.5 w-3.5 shrink-0 text-brand-500 sm:block" aria-hidden="true" />}
-                            <span className="truncate">{label}</span>
+                            <span className="break-normal leading-tight">{label}</span>
                         </span>
                         <span className="sr-only">{done ? ' (done)' : current ? ' (current)' : ' (upcoming)'}</span>
                     </li>
@@ -177,7 +178,7 @@ export default function Tracking({ parcel, searchedNumber, notFound, validationM
 
                                 <div>
                                     <h2 id="parcel-status" className={`text-2xl font-bold leading-8 ${exception ? 'text-warning' : 'text-ink-900'}`}>
-                                        {statusLabels[parcel.status] ?? 'Status recorded'}
+                                        {parcel.status_label ?? statusLabels[parcel.status] ?? 'Status recorded'}
                                     </h2>
                                     {delivered && parcel.delivered_at
                                         ? <p className="mt-1 text-sm text-ink-700">Delivered {formatDate(parcel.delivered_at)}</p>
@@ -246,7 +247,9 @@ export default function Tracking({ parcel, searchedNumber, notFound, validationM
 
                 <p className="flex items-start gap-2 text-xs text-ink-600">
                     <ShieldCheck className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Recipient details are partly hidden for privacy. Sign in to your account for full delivery details and to confirm receipt.</span>
+                    <span>{parcel?.status === 'completed'
+                        ? 'Recipient details are partly hidden for privacy. Sign in to your account for full delivery details.'
+                        : 'Recipient details are partly hidden for privacy. Sign in to your account for full delivery details and to confirm receipt.'}</span>
                 </p>
             </main>
         </div>

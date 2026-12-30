@@ -84,12 +84,15 @@ class DeliveryCheckpoint extends Model
         array $evidence = [],
         ?string $scanProvenance = null,
     ): self {
+        $defaultLocation = in_array($type, ['delivered', 'doorstep_handover', 'delivery_completed', 'buyer_confirmed', 'buyer_completed'], true)
+            ? ($delivery->delivery_address ?: 'Recipient doorstep')
+            : ($delivery->pickup_store_name ?? 'Logistics Facility');
         $checkpoint = self::create([
             'delivery_id' => $delivery->id,
             'hub_id' => $hub?->id ?? $delivery->current_hub_id,
             'facility_code' => $facilityCode ?? $hub?->code,
             'checkpoint_type' => $type,
-            'location_name' => $location ?? $hub?->name ?? $delivery->pickup_store_name ?? 'Logistics Facility',
+            'location_name' => $location ?? $hub?->name ?? $defaultLocation,
             'latitude' => $latitude,
             'longitude' => $longitude,
             'barcode_scanned' => $barcodeScanned,

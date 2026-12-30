@@ -212,12 +212,22 @@ export default function BuyerOrderDetail({ order, canUsePortal, buyAgainUrl, buy
                             </h1>
                             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-600">
                                 <span>Placed {trackingDate(order.created_at)} · Philippine time</span>
-                                {order.status === 'completed' && (
-                                    <span className="inline-flex items-center gap-1 rounded-chip bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
-                                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                        <span>Order Completed</span>
-                                    </span>
-                                )}
+                                {(() => {
+                                    const badgeTone = order.tracking?.tone === 'success' || order.status === 'completed'
+                                        ? 'bg-success-soft text-success'
+                                        : order.tracking?.tone === 'attention' || ['delivery_failed', 'returned', 'cancelled'].includes(order.status)
+                                            ? 'bg-warning-soft text-warning'
+                                            : 'bg-surface-100 text-ink-700';
+                                    const badgeLabel = order.status === 'completed'
+                                        ? 'Order Completed'
+                                        : order.tracking?.status_label || order.status.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
+                                    return (
+                                        <span className={`inline-flex items-center gap-1 rounded-chip px-2 py-0.5 text-xs font-medium ${badgeTone}`}>
+                                            {order.status === 'completed' && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                                            <span>{badgeLabel}</span>
+                                        </span>
+                                    );
+                                })()}
                             </p>
                         </div>
                     </div>
@@ -252,7 +262,9 @@ export default function BuyerOrderDetail({ order, canUsePortal, buyAgainUrl, buy
                     </section>
                 )}
 
-                <OrderCancellationFeedback feedback={cancellationFeedback} />
+                {(order.status !== 'completed' || Boolean(cancellationFeedback?.request || cancellationFeedback?.refund)) && (
+                    <OrderCancellationFeedback feedback={cancellationFeedback} />
+                )}
                 {order.status === 'cancelled' && cancellationReason && <Notice tone="neutral" role="status">Cancellation reason: {cancellationReason}</Notice>}
 
                 <OrderTrackingPanel variant="buyer" tracking={order.tracking} buyerOrder={order} notices={orderNotices}

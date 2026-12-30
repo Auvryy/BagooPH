@@ -858,7 +858,7 @@ export default function BuyerProfile({
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div>
-                                                <div className="grid grid-cols-[1fr_5rem_1fr] gap-2">
+                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                                     {([['first_name', 'First name'], ['middle_name', 'Middle name'], ['last_name', 'Last name']] as const).map(([key, label]) => <label key={key} className="block font-bold text-slate-700">{label}<input type="text" readOnly value={user[key] ?? ''} placeholder="Not recorded" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-xs" /></label>)}
                                                 </div>
                                                 {!user.first_name && !user.last_name && <p className="mt-2 text-xs text-slate-500">Earlier registration recorded: {user.name}. Request a correction to record the separate names.</p>}
