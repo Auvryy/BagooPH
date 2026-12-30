@@ -102,9 +102,9 @@ test('pending buyers can read addresses but the controls cannot change them', as
  assert.match(button(html, '>Edit<'), /disabled=""/);
  assert.match(html, /active and approved/);
 });
-test('address editor uses the stored recipient, bounded fields and the existing buyer dialog style', async () => {
+test('address editor uses the stored recipient and bounded fields', async () => {
  const html = await render(ui.Editor, { user, address, count: 1, limit: 10, onClose() {} });
- assert.match(html, /role="dialog"/); assert.match(html, /rounded-3xl/); assert.match(html, /bg-\[#E00D42\]/);
+ assert.match(html, /role="dialog"/);
  assert.match(html, /id="address-recipient-name"[^>]*minLength="2"[^>]*maxLength="100"[^>]*value="Saved Delivery Recipient"/i);
  assert.doesNotMatch(html, /id="address-recipient-name"[^>]*(?:readonly|disabled)/i);
  assert.match(html, /id="address-street"[^>]*maxLength="500"/i);

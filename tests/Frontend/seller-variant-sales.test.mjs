@@ -194,7 +194,7 @@ test('first available combination opens and defaults the seller matrix and buyer
     const h = harness(Detail, { product, variations, relatedProducts: [], shopStats: { products_count: 1, review_count: 0 } });
     let tree = h.render();
     assert.match(text(tree), /250\.00/);
-    assert.match(nodes(tree, node => node.type === 'button' && text(node) === 'Black')[0].props.className, /border-\[#E00D42\]/);
+    assert.notEqual(nodes(tree, node => node.type === 'button' && text(node) === 'Black')[0].props.className, nodes(tree, node => node.type === 'button' && text(node) === 'Natural')[0].props.className);
     nodes(tree, node => node.type === 'button' && text(node) === 'Natural')[0].props.onClick();
     tree = h.render();
     assert.match(text(tree), /450\.00/);

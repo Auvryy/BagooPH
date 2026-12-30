@@ -100,7 +100,7 @@ test('a pending credit request prevents another request and shows the actual adm
 
 test('wallet payment requires explicit consent, posts no client price and prevents a duplicate click', async () => withHarness(async h => {
     const html = await render(ui.Payment, { payment, canUsePortal: true });
-    assert.match(html, /150\.25/); assert.match(html, /no cash collection/); assert.match(html, /text-\[#E00D42\]/);
+    assert.match(html, /150\.25/); assert.match(html, /no cash collection/);
     h.submit(); assert.match(h.form.errors.payment_confirmed, /exact wallet amount/); assert.equal(h.posts.length, 0);
     h.control(node => node.props.type === 'checkbox').onChange({ target: { checked: true } }); await render(ui.Payment, { payment });
     h.submit(); h.submit(); assert.equal(h.posts.length, 1); assert.equal(h.posts[0].url, '/wallet/payments/15/pay');

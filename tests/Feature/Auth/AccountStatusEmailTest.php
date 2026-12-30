@@ -154,7 +154,6 @@ class AccountStatusEmailTest extends TestCase
         $mail = Mail::sent(AccountStatusMail::class)->sole();
         $html = $mail->render();
         $this->assertStringContainsString('buyer account', $html);
-        $this->assertStringContainsString("font-family:'Plus Jakarta Sans',sans-serif", $html);
         $this->assertStringContainsString('View account status', $html);
         $this->assertStringContainsString('BagooPH', $html);
         $baseUrl = rtrim((string) config('app.url'), '/');

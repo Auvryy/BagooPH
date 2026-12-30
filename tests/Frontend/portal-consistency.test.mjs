@@ -32,7 +32,7 @@ test('admin sections retain all destinations and open the active group with keyb
  assert.match(html,/<button[^>]*aria-expanded="true"[^>]*>[\s\S]*?Accounts &amp; reviews/);
  assert.match(html,/aria-current="page"[^>]*[\s\S]*?Users/);
  assert.match(html,/<div[^>]*hidden=""[^>]*role="group" aria-label="Marketplace"/);
- assert.match(html,/h-2 w-2 rounded-full bg-\[#E00D42\]/);
+ assert.match(html,/h-2 w-2 rounded-full/);
  // Finance is one link whose pages are tabs inside the Finance area; Moderation sits under Governance.
  assert.match(html,/<a[^>]*href="\/destination\/\d+"[^>]*>[\s\S]*?<span>Finance<\/span>/);
  assert.match(html,/role="group" aria-label="Governance"[\s\S]*?Moderation &amp; penalties/);

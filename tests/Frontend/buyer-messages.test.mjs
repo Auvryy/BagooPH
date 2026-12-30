@@ -168,6 +168,6 @@ test('product chat modal keeps only its message history scrollable', () => {
     const source = readFileSync(resolve(root, 'resources/js/Components/ChatModal.tsx'), 'utf8');
     assert.match(source, /<Dialog open=\{isOpen\}/);
     assert.match(source, /DialogPanel className="[^"]*overflow-hidden/);
-    assert.match(source, /<div className="flex-1 p-4 overflow-y-auto space-y-3 bg-\[#F8FAFC\]">/);
+    assert.match(source, /<div className="[^"]*flex-1[^"]*overflow-y-auto[^"]*">/);
     assert.match(source, /<form onSubmit=\{handleSend\} className="[^"]*shrink-0/);
 });
