@@ -59,7 +59,7 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
         <DashboardLayout title="Users">
             <Head title="Users — Bagoo Admin" />
 
-            <div className="space-y-4">
+            <div className="min-w-0 max-w-full space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm text-ink-600"><span className="font-semibold tabular-nums text-ink-900">{users.total ?? users.data.length}</span> accounts{filters.role ? ` · ${roles.find(r => r.value === filters.role)?.label ?? filters.role}` : ''}</p>
                     <Link href={`${activityBaseUrl.replace(/\/users$/, '')}/identity-corrections`} className={buttonClasses('secondary', 'sm')}>Identity corrections</Link>
@@ -82,7 +82,7 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                         </div>
                         <button disabled={pending} className={buttonClasses('secondary')}>{pending ? 'Searching…' : 'Search'}</button>
                     </form>
-                    <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Filter by role">
+                    <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by role">
                         {roles.map(({ value, label }) => (
                             <button
                                 key={value || 'all'}
@@ -99,10 +99,10 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                 </div>
                 {Object.keys(errors).length > 0 && <div role="alert" className="text-[13px] text-brand-700">{Object.entries(errors).map(([key, message]) => <p key={key}>{message}</p>)}</div>}
 
-                <div className="overflow-hidden rounded-card border border-line-200 bg-white" aria-busy={pending}>
+                <div className="min-w-0 max-w-full rounded-card border border-line-200 bg-white" aria-busy={pending}>
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[760px] text-left text-sm">
-                            <thead className="border-b border-line-200 bg-surface-50 text-xs font-medium uppercase tracking-wide text-ink-600">
+                            <thead className="rounded-t-card border-b border-line-200 bg-surface-50 text-xs font-medium uppercase tracking-wide text-ink-600">
                                 <tr>
                                     <th scope="col" className="px-4 py-3">Account</th>
                                     <th scope="col" className="px-4 py-3">Role</th>
@@ -113,7 +113,9 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                             </thead>
                             <tbody className="divide-y divide-line-200">
                                 {users.data.length === 0 && <tr><td colSpan={5} className="px-4 py-12 text-center text-sm text-ink-600">No users match these filters.</td></tr>}
-                                {users.data.map((u) => (
+                                {users.data.map((u, rowIndex) => {
+                                    const openUpward = users.data.length > 2 && rowIndex >= users.data.length - 2;
+                                    return (
                                     <tr key={u.id} className="hover:bg-surface-50">
                                         <td className="px-4 py-3">
                                             <Link href={`${activityBaseUrl}/${u.id}/context`} className="flex min-w-0 items-center gap-3">
@@ -139,7 +141,7 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                                                     <summary aria-label={`More actions for ${u.name}`} className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-control px-2 text-[13px] font-semibold text-ink-700 hover:bg-surface-100 [&::-webkit-details-marker]:hidden">
                                                         More <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
                                                     </summary>
-                                                    <div className="absolute right-0 z-10 mt-1 w-48 rounded-control border border-line-200 bg-white py-1 shadow-lg">
+                                                    <div className={`absolute right-0 z-30 w-48 rounded-control border border-line-200 bg-white py-1 shadow-lg ${openUpward ? 'bottom-full mb-1' : 'mt-1'}`}>
                                                         <Link href={`${activityBaseUrl}/${u.id}/activity`} className="block px-3 py-2 text-[13px] text-ink-700 hover:bg-surface-100">Review activity</Link>
                                                         {(u.role === 'admin' || ['approved', 'verified'].includes(u.kyc_status ?? '')) && <Link href={`${activityBaseUrl}/${u.id}/identity-corrections`} className="block px-3 py-2 text-[13px] text-ink-700 hover:bg-surface-100">Identity corrections</Link>}
                                                         <Link href={`${activityBaseUrl}/${u.id}/closure`} className="block px-3 py-2 text-[13px] text-ink-700 hover:bg-surface-100">Review closure</Link>
@@ -148,7 +150,8 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

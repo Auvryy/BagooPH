@@ -384,10 +384,10 @@ export default function CartIndex({ cart, items, quote: initialQuote, selectedBa
     const quotePrice = (amount: number) => pricing.pending || quantityUpdates > 0 ? 'Updating…' : pricing.failure ? 'Unavailable' : formatPrice(amount);
 
     return (
-        <BuyerLayout>
+        <BuyerLayout hideChatLauncher>
             <Head title="My Shopping Bag — BagooPH" />
 
-            <div className="space-y-6">
+            <div className={`space-y-6 ${items.length > 0 ? 'pb-24 lg:pb-0' : ''}`}>
                 
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
@@ -781,6 +781,47 @@ export default function CartIndex({ cart, items, quote: initialQuote, selectedBa
                 )}
 
             </div>
+
+            {items.length > 0 && (
+                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] lg:hidden">
+                    <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-slate-500">{selectedIds.length} selected</p>
+                            <p className="text-base font-black tabular-nums text-[#E00D42] truncate">{quotePrice(grandTotal)}</p>
+                        </div>
+                        {selectedIds.length === 0 ? (
+                            <button
+                                type="button"
+                                disabled
+                                className="shrink-0 min-h-11 px-4 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-xs cursor-not-allowed"
+                            >
+                                Select Items
+                            </button>
+                        ) : buyerNeedsKycForPurchase(auth.user) ? (
+                            <button
+                                type="button"
+                                onClick={() => setCheckoutGateMessage(buyerKycBlockMessage(auth.user))}
+                                className="shrink-0 min-h-11 px-4 rounded-xl bg-slate-500 text-white font-bold uppercase tracking-wider text-xs flex items-center gap-1.5"
+                            >
+                                <ShieldAlert className="w-4 h-4" />
+                                <span>Verify ID ({selectedIds.length})</span>
+                            </button>
+                        ) : !pricing.ready || quantityUpdates > 0 ? (
+                            <button type="button" disabled className="shrink-0 min-h-11 px-4 rounded-xl bg-slate-100 text-xs font-bold text-slate-500">
+                                {pricing.pending || quantityUpdates > 0 ? 'Updating…' : 'Unavailable'}
+                            </button>
+                        ) : (
+                            <Link
+                                href={route('checkout.index', { items: selectedIds.join(',') })}
+                                className="shrink-0 min-h-11 px-4 rounded-xl bg-[#E00D42] hover:bg-[#C20836] active:scale-[0.98] text-white font-bold uppercase tracking-wider text-xs shadow-sm flex items-center gap-1.5"
+                            >
+                                <span>Checkout ({selectedIds.length})</span>
+                                <ArrowRight className="w-4 h-4" />
+                            </Link>
+                        )}
+                    </div>
+                </div>
+            )}
         </BuyerLayout>
     );
 }
