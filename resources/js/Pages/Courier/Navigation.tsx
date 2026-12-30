@@ -193,21 +193,6 @@ export default function CourierNavigation({
             }
         }
 
-        // Default demo / fallback stop if rider has no active tasks with coordinates
-        if (list.length === 0) {
-            list.push({
-                id: 'demo-laguna-hub',
-                trackingNumber: 'BGO-WAYBILL-DEMO',
-                orderNumber: 'BGO-ORD-101',
-                phase: 'delivery',
-                phaseLabel: 'Sample Destination',
-                targetName: scope?.hub || 'Bayan Logistics Hub',
-                targetAddress: scope?.hubAddress || 'National Highway, Calamba, Laguna',
-                latitude: hasPin(scope?.hubLatitude, scope?.hubLongitude) ? Number(scope!.hubLatitude) : 14.2084,
-                longitude: hasPin(scope?.hubLatitude, scope?.hubLongitude) ? Number(scope!.hubLongitude) : 121.1574,
-            });
-        }
-
         return list;
     }, [queues, scope]);
 
@@ -439,7 +424,7 @@ export default function CourierNavigation({
                 className={`relative flex flex-col bg-[#F5F5F7] ${
                     isFullscreen
                         ? 'fixed inset-0 z-[99999] h-screen w-screen overflow-hidden'
-                        : 'h-[calc(100vh-140px)] min-h-[600px] w-full rounded-2xl border border-slate-200 overflow-hidden shadow-xs'
+                        : 'h-[calc(100dvh-11rem)] min-h-[420px] xl:h-[calc(100dvh-140px)] w-full rounded-2xl border border-slate-200 overflow-hidden shadow-xs'
                 }`}
             >
                 {/* Minimal Slim Floating Top Bar (Clean & Non-Intrusive) */}
@@ -448,7 +433,7 @@ export default function CourierNavigation({
                         <div className="flex items-center gap-2">
                             <Link
                                 href={courierPath('/deliveries')}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white/95 px-3 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-md hover:bg-slate-50 transition-colors"
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white/95 px-3 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-md hover:bg-slate-50 transition-colors"
                             >
                                 <ArrowLeft className="h-4 w-4" />
                                 <span>Exit</span>
@@ -484,7 +469,8 @@ export default function CourierNavigation({
                                 type="button"
                                 onClick={recenterRoute}
                                 title="Recenter Route"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200/90 bg-white/95 text-slate-700 shadow-sm backdrop-blur-md hover:bg-slate-50 transition-colors"
+                                aria-label="Recenter route"
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200/90 bg-white/95 text-slate-700 shadow-sm backdrop-blur-md hover:bg-slate-50 transition-colors"
                             >
                                 <RefreshCw className="h-4 w-4 text-[#E00D42]" />
                             </button>
@@ -493,7 +479,8 @@ export default function CourierNavigation({
                                 type="button"
                                 onClick={toggleFullscreen}
                                 title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mount View'}
-                                className="inline-flex h-9 items-center gap-1.5 rounded bg-[#E00D42] border border-[#C20836] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#C20836] transition-colors"
+                                aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen map view'}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded bg-[#E00D42] border border-[#C20836] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#C20836] transition-colors"
                             >
                                 {isFullscreen ? (
                                     <>
@@ -525,10 +512,10 @@ export default function CourierNavigation({
                         {/* Target Stop Header & Distance/ETA Row */}
                         {activeStop ? (
                             <div>
-                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="inline-flex items-center gap-1 rounded bg-[#E00D42] px-2 py-0.5 text-[10px] font-extrabold uppercase text-white tracking-wider">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="inline-flex items-center gap-1 rounded bg-[#E00D42] px-2 py-0.5 text-[10px] font-extrabold uppercase text-white tracking-wider shrink-0">
                                                 {activeStop.phase === 'pickup' ? (
                                                     <Store className="h-3 w-3" />
                                                 ) : activeStop.phase === 'hub' ? (
@@ -538,7 +525,7 @@ export default function CourierNavigation({
                                                 )}
                                                 {activeStop.phaseLabel}
                                             </span>
-                                            <span className="font-extrabold text-xs text-[#C20836]">
+                                            <span className="break-all font-extrabold text-xs text-[#C20836]">
                                                 {activeStop.trackingNumber}
                                             </span>
                                         </div>
@@ -582,12 +569,12 @@ export default function CourierNavigation({
                                 </div>
 
                                 {/* Primary Action Row: Call, External Directions, Arrived & Scanner */}
-                                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                                    <div className="flex items-center gap-2">
+                                <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         {activeStop.targetPhone && (
                                             <a
                                                 href={`tel:${activeStop.targetPhone}`}
-                                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs"
+                                                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs"
                                             >
                                                 <Phone className="h-3.5 w-3.5 text-emerald-600" />
                                                 <span>Call Stop</span>
@@ -598,26 +585,34 @@ export default function CourierNavigation({
                                                 href={externalDirectionsUrl}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs"
+                                                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs"
                                             >
                                                 <ExternalLink className="h-3.5 w-3.5 text-sky-600" />
-                                                <span>Google Maps</span>
+                                                <span>Open Maps</span>
                                             </a>
                                         )}
                                     </div>
 
                                     <Link
                                         href={courierPath('/deliveries')}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-[#E00D42] px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-[#C20836] shadow-md transition-colors"
+                                        className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#E00D42] px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-[#C20836] shadow-md transition-colors"
                                     >
-                                        <NavigationIcon className="h-4 w-4" />
+                                        <NavigationIcon className="h-4 w-4 shrink-0" />
                                         <span>Arrived at Stop • Open Scanner</span>
                                     </Link>
                                 </div>
                             </div>
                         ) : (
-                            <div className="text-center py-2 text-xs font-semibold text-slate-500">
-                                No active stops assigned. Return to your Bayan hub to collect parcels.
+                            <div className="flex flex-col items-center gap-2.5 py-2 text-center">
+                                <p className="text-xs font-semibold text-slate-600">
+                                    No active stops assigned right now. Check available pickups or return to your Bayan Hub.
+                                </p>
+                                <Link
+                                    href={courierPath('/deliveries')}
+                                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#E00D42] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#C20836] shadow-sm transition-colors"
+                                >
+                                    <span>Open deliveries &amp; pickups</span>
+                                </Link>
                             </div>
                         )}
 
