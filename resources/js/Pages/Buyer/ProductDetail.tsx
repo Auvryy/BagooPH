@@ -484,10 +484,9 @@ export default function BuyerProductDetail({
                             </div>
 
                             <div className="flex items-start justify-between gap-3">
-                                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-snug">
+                                <h1 className="min-w-0 flex-1 text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-snug">
                                     {product.name}
                                 </h1>
-                            <ProductFactsSummary product={product} />
                                 <button
                                     type="button"
                                     onClick={() => setIsShareModalOpen(true)}
@@ -500,6 +499,7 @@ export default function BuyerProductDetail({
                                     </span>
                                 </button>
                             </div>
+                            <ProductFactsSummary product={product} />
 
                             <div className="flex items-center gap-4 text-xs font-sans pt-1">
                                 <div className="flex items-center gap-1 text-[#E00D42] font-bold">

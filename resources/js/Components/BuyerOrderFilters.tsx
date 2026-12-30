@@ -15,8 +15,8 @@ export default function BuyerOrderFilters({ selected, counts, disabled, onChange
     const stages = buyerOrderStages.filter(stage => isBuyerOrderIssue(stage.id) === showIssues);
 
     return (
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-xs">
-            <nav aria-label={showIssues ? 'Order issue status' : 'Purchase status'} tabIndex={0} data-buyer-profile-horizontal className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E00D42]">
+        <div className="flex min-w-0 shrink-0 items-start gap-1.5 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-xs">
+            <nav aria-label={showIssues ? 'Order issue status' : 'Purchase status'} tabIndex={0} data-buyer-profile-horizontal className="flex min-w-0 flex-1 flex-wrap gap-1.5 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E00D42]">
                 {stages.map(stage => (
                     <button
                         key={stage.id}
@@ -24,7 +24,7 @@ export default function BuyerOrderFilters({ selected, counts, disabled, onChange
                         disabled={disabled}
                         aria-pressed={selected === stage.id}
                         onClick={() => onChange(stage.id)}
-                        className={`flex-[1_0_auto] whitespace-nowrap rounded-xl px-3 py-2 text-center text-xs font-bold uppercase transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E00D42] disabled:opacity-50 ${
+                        className={`whitespace-nowrap rounded-xl px-2.5 sm:px-3 py-2 text-center text-xs font-bold uppercase transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E00D42] disabled:opacity-50 ${
                             selected === stage.id ? 'bg-[#E00D42] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                         }`}
                     >
