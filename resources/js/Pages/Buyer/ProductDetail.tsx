@@ -366,7 +366,7 @@ export default function BuyerProductDetail({
     const galleryImages = Array.from(new Set(rawImages.filter(Boolean))) as string[];
 
     return (
-        <BuyerLayout>
+        <BuyerLayout hideChatLauncher>
             <Head>
                 <title>{`${product.name} — BagooPH`}</title>
                 <meta name="description" content={product.description ? product.description.slice(0, 160) : `Buy ${product.name} on BagooPH. Authentic product from ${product.shop?.name || 'verified seller'} with nationwide Cash on Delivery.`} />
@@ -402,7 +402,7 @@ export default function BuyerProductDetail({
                 </div>
             )}
 
-            <div className="relative space-y-6 w-full font-sans">
+            <div className="relative space-y-6 w-full font-sans pb-24 lg:pb-0">
                 
                 {/* Dynamic Ethereal Ambient Glow Aura */}
                 <div 
@@ -424,12 +424,12 @@ export default function BuyerProductDetail({
                 </nav>
 
                 {/* 1. MASTER PRODUCT STAGE (GALLERY + VARIATION ENGINE) */}
-                <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-md border border-slate-200/80 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-3xl p-4 sm:p-8 shadow-md border border-slate-200/80 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8">
                     
                     {/* Left Column: Multi-Angle Interactive Gallery */}
-                    <div className="lg:col-span-5 space-y-4">
+                    <div className="lg:col-span-5 space-y-3 sm:space-y-4">
                         {/* Primary Viewport Image */}
-                        <div className="aspect-square rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden relative group">
+                        <div className="aspect-[4/3] sm:aspect-square rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden relative group">
                             <img
                                 src={selectedImage || galleryImages[0]}
                                 alt={product.name}
@@ -461,23 +461,11 @@ export default function BuyerProductDetail({
                             ))}
                         </div>
 
-                        {/* Share and saved products */}
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2.5 text-xs font-sans text-slate-500 border-t border-slate-200">
-                            <div className="flex items-center gap-2">
-                                <span className="text-slate-400 font-bold uppercase text-[10px]">Share:</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsShareModalOpen(true)}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 transition cursor-pointer text-xs font-semibold"
-                                    title="Share this product"
-                                >
-                                    <Share2 className="w-3.5 h-3.5 text-[#E00D42]" />
-                                    <span>Share Product</span>
-                                </button>
-                            </div>
+                        {/* Saved products & protection */}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 text-xs font-sans text-slate-500 border-t border-slate-200">
                             <SavedProductButton productId={product.id} />
                             <div className="flex items-center gap-1 text-[#E00D42] font-bold min-w-0">
-                                <ShieldCheck className="w-4 h-4" />
+                                <ShieldCheck className="w-4 h-4 shrink-0" />
                                 <span className="truncate">BagooPH Buyer Protection</span>
                             </div>
                         </div>
@@ -1142,11 +1130,46 @@ export default function BuyerProductDetail({
 
             {/* Floating Toast for Copied Link */}
             {copiedShareLink && (
-                <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-sans px-4 py-2.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2 animate-fade-in pointer-events-none">
+                <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 bg-slate-900 text-white text-xs font-sans px-4 py-2.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2 animate-fade-in pointer-events-none">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     <span>Product link copied to clipboard</span>
                 </div>
             )}
+
+            {/* Mobile Sticky Purchase Bar */}
+            <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur-md px-3 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] lg:hidden">
+                <div className="mx-auto flex max-w-[1200px] items-center gap-2.5">
+                    <div className="min-w-0 shrink-0 max-w-[36%]">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 leading-none">Price</p>
+                        <p className="mt-0.5 truncate text-sm font-black tabular-nums text-[#E00D42]">
+                            {showPriceRange && product.price_range
+                                ? `${formatPrice(product.price_range.min)}+`
+                                : formatPrice(currentPrice)}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => handleAddToBag(false)}
+                        disabled={isAdding || maxAddableQuantity <= 0 || isSelectionOutOfStock}
+                        className={`flex-1 min-h-11 rounded-xl border-2 px-3 text-[11px] font-bold uppercase tracking-wide transition flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+                            addedSuccess
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-[#E00D42]/10 border-[#E00D42] text-[#E00D42]'
+                        }`}
+                    >
+                        {addedSuccess ? <Check className="w-3.5 h-3.5 shrink-0" /> : <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
+                        <span className="truncate">{addedSuccess ? 'Added' : isSelectionOutOfStock ? 'Sold out' : 'Add to Bag'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleAddToBag(true)}
+                        disabled={isAdding || maxAddableQuantity <= 0 || isSelectionOutOfStock}
+                        className="flex-1 min-h-11 rounded-xl bg-[#E00D42] hover:bg-[#C20836] px-3 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm transition disabled:opacity-50"
+                    >
+                        Buy Now
+                    </button>
+                </div>
+            </div>
         </BuyerLayout>
     );
 }

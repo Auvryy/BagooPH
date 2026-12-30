@@ -448,7 +448,7 @@ export default function BuyerHome({
                                 <Link
                                     key={collection.id}
                                     href={collection.target_url || `/top-products?collection=${collection.sub_slug}`}
-                                    className="group/top relative block rounded-xl overflow-hidden aspect-4/3 sm:aspect-square bg-slate-900 border border-slate-200/80 hover:border-red-400 hover:shadow-lg transition-all duration-300 cursor-pointer"
+                                    className="group/top relative block rounded-xl overflow-hidden aspect-[4/3] sm:aspect-square bg-slate-900 border border-slate-200/80 hover:border-red-400 hover:shadow-lg transition-all duration-300 cursor-pointer"
                                 >
                                     {/* Full Card Background Image */}
                                     <img

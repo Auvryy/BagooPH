@@ -312,7 +312,10 @@ export default function CheckoutIndex({
     }, [pricing.pending, servingCompanies, data.logistics_company_id, data.delivery_type, companyPickupHubs, data.pickup_hub_id]);
     const [pickerSlot, setPickerSlot] = useState<number | null | undefined>(undefined);
     const [bestBusy, setBestBusy] = useState(false);
+    const [manualVoucherBusy, setManualVoucherBusy] = useState(false);
     const bestPending = useRef(false);
+    const showConfirmModalRef = useRef(false);
+    showConfirmModalRef.current = showConfirmModal;
     const currentQuoteKey = useRef('');
     currentQuoteKey.current = JSON.stringify(quoteInput);
     const bestController = useRef<AbortController | null>(null);
@@ -351,7 +354,10 @@ export default function CheckoutIndex({
 
     const useBestVouchers = async (automatic = false) => {
         if (bestPending.current || !pricing.ready) return;
-        if (!automatic) setAutoApplied(false);
+        if (!automatic) {
+            setAutoApplied(false);
+            setManualVoucherBusy(true);
+        }
         bestPending.current = true; setBestBusy(true); setVoucherError('');
         const requested = currentQuoteKey.current;
         const controller = new AbortController(); bestController.current = controller;
@@ -359,13 +365,20 @@ export default function CheckoutIndex({
             const { revision, ...body } = quoteInput;
             const response = await axios.post(route('buyer.vouchers.best'), body, { signal: controller.signal });
             if (isVoucherRequestCurrent(requested, currentQuoteKey.current, controller.signal.aborted)) {
+                if (automatic && showConfirmModalRef.current) return;
                 setData(prev => ({ ...prev, ...repairedVoucherSelection(prev, response.data.selection) }));
                 if (automatic) setAutoApplied(Boolean(response.data.selection?.platform_voucher_revision_id || Object.values(response.data.selection?.shop_voucher_revision_ids ?? {}).some(Boolean)));
             } else if (!automatic && !controller.signal.aborted) setVoucherError('Your checkout changed. Compare vouchers again for the updated items and delivery.');
         } catch (failure) {
             if (!automatic && !controller.signal.aborted && requested === currentQuoteKey.current) setVoucherError(axios.isAxiosError(failure) && failure.response?.status === 422
                 ? failure.response.data.message : 'Could not compare vouchers. Try again.');
-        } finally { bestPending.current = false; if (!controller.signal.aborted) setBestBusy(false); }
+        } finally {
+            bestPending.current = false;
+            if (!controller.signal.aborted) {
+                setBestBusy(false);
+                if (!automatic) setManualVoucherBusy(false);
+            }
+        }
     };
 
     useEffect(() => {
@@ -407,7 +420,7 @@ export default function CheckoutIndex({
         e.preventDefault();
         setValidationError('');
 
-        if (!pricing.ready || bestBusy) {
+        if (!pricing.ready || manualVoucherBusy) {
             setValidationError(pricing.failure || 'Please wait for your total to update.');
             return;
         }
@@ -456,7 +469,7 @@ export default function CheckoutIndex({
 
     const submitFinalOrder = async () => {
         if (orderPending.current || processing || orderDispatchStep !== 'review') return;
-        if (!canShowQuote || !pricing.ready || bestBusy || !hasConfirmedAgreement || kycStatus !== 'approved') {
+        if (!canShowQuote || !pricing.ready || manualVoucherBusy || !hasConfirmedAgreement || kycStatus !== 'approved') {
             setShowConfirmModal(false);
             return;
         }
@@ -504,7 +517,7 @@ export default function CheckoutIndex({
     const addressLine = [data.shipping_address, data.destination_barangay, data.shipping_city, data.shipping_province, data.shipping_postal_code].filter(Boolean).join(', ');
     const itemImage = (item: CartItem) => (item.color && item.product?.variants?.colors?.find(c => c.name === item.color)?.image_url) || item.product?.featured_image || '';
     const selfPickupSaving = !pricing.pending && canShowQuote ? quote.doorstep_shipping_fee - displayedSelfPickupFee : 0;
-    const submitDisabled = processing || bestBusy || !canShowQuote || !pricing.ready || kycStatus !== 'approved';
+    const submitDisabled = processing || manualVoucherBusy || !canShowQuote || !pricing.ready || kycStatus !== 'approved';
     const submitLabel = kycStatus === 'pending_approval' ? 'Waiting for ID approval'
         : kycStatus === 'rejected' ? 'Upload a new ID to continue'
             : kycStatus === 'none' ? 'Verify your ID to continue'
@@ -516,7 +529,7 @@ export default function CheckoutIndex({
     const linkClasses = 'text-sm font-medium text-ink-900 underline decoration-line-300 underline-offset-4 hover:decoration-ink-900';
 
     return (
-        <BuyerLayout>
+        <BuyerLayout hideChatLauncher>
             <Head title="Checkout — BagooPH" />
 
             <div className="mx-auto w-full max-w-[1200px] pb-28 pt-2 text-ink-900 lg:pb-12">
@@ -589,7 +602,7 @@ export default function CheckoutIndex({
                                                 handleAddressChange(e.target.value);
                                                 setIsEditingAddress(e.target.value === 'new');
                                             }}
-                                            className={inputClasses}
+                                            className={`${inputClasses} pr-10 truncate`}
                                         >
                                             {addresses.map((addr) => (
                                                 <option key={addr.id} value={String(addr.id)}>
@@ -626,7 +639,7 @@ export default function CheckoutIndex({
                                                 <input id="checkout-recipient-name" name="recipient_name" type="text" required minLength={2} maxLength={100}
                                                     value={data.recipient_name} onChange={event => setData('recipient_name', event.target.value)}
                                                     aria-invalid={Boolean(errors.recipient_name)} autoComplete="name"
-                                                    className={inputClasses} />
+                                                    className={`${inputClasses} pr-10 truncate`} />
                                                 {fieldMessage({ error: errors.recipient_name })}
                                             </div>
 
@@ -657,7 +670,7 @@ export default function CheckoutIndex({
                                                     onChange={(e) => updateDeliveryAddress('shipping_address', e.target.value)}
                                                     required
                                                     autoComplete="street-address"
-                                                    className={inputClasses}
+                                                    className={`${inputClasses} pr-10 truncate`}
                                                 />
                                                 {fieldMessage({ id: "checkout-shipping_address-error", error: errors.shipping_address })}
                                             </div>
@@ -708,7 +721,7 @@ export default function CheckoutIndex({
                                                     autoComplete="postal-code"
                                                     value={data.shipping_postal_code}
                                                     onChange={(e) => updateDeliveryAddress('shipping_postal_code', e.target.value)}
-                                                    className={inputClasses}
+                                                    className={`${inputClasses} pr-10 truncate`}
                                                 />
                                                 {fieldMessage({ id: "checkout-shipping_postal_code-error", error: errors.shipping_postal_code, hint: "4 digits, used to match your nearest hub" })}
                                             </div>
@@ -759,7 +772,7 @@ export default function CheckoutIndex({
                                                         minLength={5}
                                                         value={data.landmark}
                                                         onChange={(e) => setData('landmark', e.target.value)}
-                                                        className={inputClasses}
+                                                        className={`${inputClasses} pr-10 truncate`}
                                                     />
                                                     <datalist id="checkout-landmark-suggestions">
                                                         <option value="Near the barangay hall" />
@@ -841,7 +854,7 @@ export default function CheckoutIndex({
                                                 disabled={companyPickupHubs.length === 0}
                                                 value={data.pickup_hub_id}
                                                 onChange={(e) => setData('pickup_hub_id', e.target.value)}
-                                                className={inputClasses}
+                                                className={`${inputClasses} pr-10 truncate`}
                                             >
                                                 <option value="">
                                                     {missingLocation || missingValidPostal
@@ -888,7 +901,7 @@ export default function CheckoutIndex({
                                             disabled={servingCompanies.length === 0}
                                             value={data.logistics_company_id}
                                             onChange={event => setData({ ...data, logistics_company_id: event.target.value, pickup_hub_id: '' })}
-                                            className={inputClasses}
+                                            className={`${inputClasses} pr-10 truncate`}
                                         >
                                             <option value="">{servingCompanies.length === 0 ? 'No delivery partner available' : 'Choose a delivery partner'}</option>
                                             {servingCompanies.map(company => (
@@ -1103,6 +1116,13 @@ export default function CheckoutIndex({
                                                 </dd>
                                             </div>
                                             <div className="flex gap-4 py-3">
+                                                <dt className="w-24 shrink-0 text-ink-600">Delivery</dt>
+                                                <dd className="min-w-0 text-ink-900">
+                                                    <p className="font-medium">{isHubPickup ? 'Bayan Hub self-pickup' : 'Doorstep delivery'}</p>
+                                                    {selectedCompany && <p className="text-ink-600">{selectedCompany.name}</p>}
+                                                </dd>
+                                            </div>
+                                            <div className="flex gap-4 py-3">
                                                 <dt className="w-24 shrink-0 text-ink-600">Payment</dt>
                                                 <dd className="text-ink-900">{paymentLabel}</dd>
                                             </div>
@@ -1130,9 +1150,12 @@ export default function CheckoutIndex({
                                             </div>
                                         </dl>
 
-                                        <div className="flex items-baseline justify-between rounded-control bg-brand-50 px-4 py-3">
-                                            <span className="font-semibold text-ink-900">Total to pay</span>
-                                            <span className="text-xl font-bold tabular-nums text-brand-600">{quotePrice(grandTotal)}</span>
+                                        <div className="space-y-3 rounded-control border border-line-200 bg-surface-50 px-4 py-3">
+                                            <CheckoutVoucherBreakdown quote={quote} price={quotePrice} />
+                                            <div className="flex items-baseline justify-between border-t border-line-200 pt-3">
+                                                <span className="font-semibold text-ink-900">Total to pay</span>
+                                                <span className="text-xl font-bold tabular-nums text-brand-600">{quotePrice(grandTotal)}</span>
+                                            </div>
                                         </div>
 
                                         <label className="flex cursor-pointer select-none items-start gap-2.5 text-sm text-ink-700">
@@ -1150,7 +1173,7 @@ export default function CheckoutIndex({
                                     <div className="flex flex-col-reverse gap-3 border-t border-line-200 px-6 py-4 sm:flex-row sm:justify-end">
                                         <Button onClick={() => setShowConfirmModal(false)}>Edit details</Button>
                                         <Button variant="primary"
-                                            disabled={!hasConfirmedAgreement || orderPending.current || bestBusy || !canShowQuote || !pricing.ready}
+                                            disabled={!hasConfirmedAgreement || orderPending.current || manualVoucherBusy || !canShowQuote || !pricing.ready}
                                             onClick={submitFinalOrder}>
                                             Place order
                                         </Button>
