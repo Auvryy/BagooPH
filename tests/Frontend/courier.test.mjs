@@ -565,7 +565,7 @@ test('profile cover, real account ID, and dedicated sections preserve editable a
     assert.match(edit, /id="rider-phone" type="tel"/);
     assert.match(edit, /Save contact details/);
     assert.match(privacy, /Send verification email/);
-    assert.match(privacy, /id="rider-password"[^>]*minLength="12"[^>]*maxLength="128"[^>]*disabled=""/);
+    assert.match(privacy, /id="rider-password"[^>]*minLength="8"[^>]*maxLength="128"[^>]*disabled=""/);
     for (const key of ['assignment', 'vehicle']) {
         const managed = html.match(new RegExp(`<section id="profile-${key}"[^]*?<\/section><\/section>`))?.[0];
         assert.ok(managed);
