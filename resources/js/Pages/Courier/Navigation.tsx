@@ -339,7 +339,6 @@ export default function CourierNavigation({
                         lineJoin: 'round',
                         interactive: false,
                     }).addTo(layer);
-                    // Inner Bagoo Crimson
                     L.polyline(line, {
                         color: '#E00D42',
                         weight: 5,

@@ -1,5 +1,4 @@
 .logistics-workspace {
-    /* Redesign tokens: docs/DESIGN_SYSTEM.md (warm neutrals, no black fills) */
     height: 100dvh;
     background: #FAFAF9;
     color: #1C1917;
@@ -28,7 +27,6 @@
 .logistics-workspace :where(.rounded-2xl, .rounded-3xl) {
     border-radius: 10px;
 }
-/* Softer, warm borders: heavy grey outlines made every screen feel boxed in. */
 .logistics-workspace :where(.border-zinc-100, .border-zinc-200, .border-zinc-200\/60, .border-zinc-200\/70, .border-zinc-200\/80, .border-zinc-200\/90, .border-zinc-300, .border-slate-100, .border-slate-200, .border-slate-200\/60, .border-slate-200\/80, .border-slate-200\/90, .border-slate-300) {
     border-color: #E7E5E4;
 }
@@ -38,7 +36,6 @@
 .logistics-workspace :where(.divide-zinc-100, .divide-zinc-200, .divide-zinc-200\/80, .divide-zinc-300, .divide-slate-100, .divide-slate-200, .divide-slate-300) > :not(:first-child) {
     border-color: #E7E5E4;
 }
-/* Warm neutral text and surfaces in place of cool zinc/slate and near-black. */
 .logistics-workspace :where(.text-\[\#121316\], .text-zinc-900, .text-slate-900, .text-zinc-950) {
     color: #1C1917;
 }
@@ -57,7 +54,6 @@
 .logistics-workspace :where(.bg-zinc-100, .bg-slate-100) {
     background-color: #F5F5F4;
 }
-/* Fewer shouting labels. */
 .logistics-workspace main :where(.uppercase.tracking-wider, .uppercase.tracking-widest) {
     text-transform: none;
     letter-spacing: 0;

@@ -58,7 +58,7 @@ class RiderNativeContractTest extends TestCase
 
     public function test_executable_contract_covers_every_implemented_operational_route(): void
     {
-        $spec = json_decode(file_get_contents(base_path('docs/api/rider-operations.openapi.json')), true, flags: JSON_THROW_ON_ERROR);
+        $spec = json_decode(file_get_contents(base_path('tests/Fixtures/api/rider-operations.openapi.json')), true, flags: JSON_THROW_ON_ERROR);
         $implemented = [];
         foreach (Route::getRoutes() as $route) {
             if (! str_starts_with($route->uri(), 'api/v1/rider/')

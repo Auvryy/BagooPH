@@ -83,7 +83,7 @@ class ContractFixturesTest extends TestCase
 
     private function fixture(string $name): array
     {
-        return json_decode(file_get_contents(base_path('docs/api/buyer-mobile-contract-handoff/'.$name)), true, flags: JSON_THROW_ON_ERROR);
+        return json_decode(file_get_contents(base_path('tests/Fixtures/api/buyer-mobile-contract-handoff/'.$name)), true, flags: JSON_THROW_ON_ERROR);
     }
 
     private function fixtureResponse(string $name, TestResponse $response): void

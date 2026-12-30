@@ -54,7 +54,7 @@ class AppAssociationsTest extends TestCase
             if ($name === 'disabled.json') {
                 config(['buyer_mobile.links.enabled' => false]);
             }
-            $fixture = json_decode(file_get_contents(base_path('docs/api/buyer-mobile-contract-handoff/associations/'.$name)), true, flags: JSON_THROW_ON_ERROR);
+            $fixture = json_decode(file_get_contents(base_path('tests/Fixtures/api/buyer-mobile-contract-handoff/associations/'.$name)), true, flags: JSON_THROW_ON_ERROR);
             $this->getJson($fixture['request']['origin'].$fixture['request']['path'])
                 ->assertStatus($fixture['response']['status'])->assertExactJson($fixture['response']['body'])
                 ->assertHeader('Cache-Control', $fixture['response']['headers']['Cache-Control']);

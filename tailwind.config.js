@@ -18,7 +18,6 @@ export default {
             boxShadow: {
                 '2xs': '0 1px 2px 0 rgba(18, 19, 22, 0.03)',
                 xs: '0 1px 2px 0 rgba(18, 19, 22, 0.04), 0 1px 3px 0 rgba(18, 19, 22, 0.02)',
-                // Redesign token: only for layers floating above the page
                 float: '0 8px 24px -6px rgba(28, 25, 23, 0.16), 0 2px 6px rgba(28, 25, 23, 0.06)',
             },
             fontFamily: {
@@ -35,7 +34,6 @@ export default {
                 '2xl': '8px',
                 '3xl': '12px',
                 full: '9999px',
-                // Redesign tokens (docs/DESIGN_SYSTEM.md)
                 chip: '4px',
                 control: '6px',
                 card: '10px',
@@ -51,7 +49,6 @@ export default {
                     900: '#570115',
                     DEFAULT: '#E00D42',
                 },
-                // Redesign tokens (docs/DESIGN_SYSTEM.md)
                 ink: {
                     400: '#A8A29E',
                     500: '#78716C',

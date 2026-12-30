@@ -131,7 +131,7 @@ class RiderCompanyApiTest extends TestCase
 
     private function capture(string $schema, TestResponse $response, string $variant = ''): TestResponse
     {
-        $spec = json_decode(file_get_contents(base_path('docs/api/rider-operations.openapi.json')), true, flags: JSON_THROW_ON_ERROR);
+        $spec = json_decode(file_get_contents(base_path('tests/Fixtures/api/rider-operations.openapi.json')), true, flags: JSON_THROW_ON_ERROR);
         $this->assertArrayHasKey($schema, $spec['components']['schemas']);
         if ($response->status() < 400 && $schema !== 'RiderAccountDiscoveryEnvelope') {
             $this->assertSame($response->json('request_id'), $response->headers->get('X-Request-ID'));

@@ -13,7 +13,7 @@ class SubCategorySeeder extends Seeder
     public function run(): void
     {
         /**
-         * Exact 14 Master Categories and Subcategories from docs/CATEGORIES.md:
+         * Exact 14 Master Categories and Subcategories:
          * 1. Pet Supplies
          * 2. Electronics and Gadgets
          * 3. Women's Apparel

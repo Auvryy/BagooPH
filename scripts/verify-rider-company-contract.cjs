@@ -11,7 +11,7 @@ try {
 }
 
 const root = path.resolve(__dirname, '..');
-const spec = JSON.parse(fs.readFileSync(path.join(root, 'docs/api/rider-operations.openapi.json')));
+const spec = JSON.parse(fs.readFileSync(path.join(root, 'tests/Fixtures/api/rider-operations.openapi.json')));
 const ajv = new Ajv({strict: false, allErrors: true, validateFormats: false});
 const uri = 'urn:bagoo:rider:company';
 ajv.addSchema({$id: uri, components: spec.components});
@@ -27,7 +27,7 @@ function check(schema, value, source, expected = true) {
     checked++;
 }
 
-const examples = path.join(root, 'docs/api/examples/rider-company');
+const examples = path.join(root, 'tests/Fixtures/api/examples/rider-company');
 const manifest = JSON.parse(fs.readFileSync(path.join(examples, 'manifest.json')));
 for (const [file, schema] of Object.entries(manifest)) {
     if (path.basename(file) !== file) throw new Error('Example paths must be local filenames.');

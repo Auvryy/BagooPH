@@ -79,9 +79,7 @@ class SellerCategoryApprovalTest extends TestCase
 
     public function test_master_installation_matches_the_document_and_is_idempotent(): void
     {
-        $names = [];
-        preg_match_all('/\| \*\*\d+\*\* \| \*\*(.*?)\*\* \|/', file_get_contents(base_path('docs/CATEGORIES.md')), $matches);
-        $names = $matches[1];
+        $names = MasterCategoryService::NAMES;
         $this->assertCount(14, $names);
         $this->categories();
         $original = Category::orderBy('id')->get()->map->getRawOriginal()->all();

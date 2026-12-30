@@ -67,7 +67,6 @@
         <!-- Favicon -->
         <link rel="icon" type="image/svg+xml" href="/bagoo.svg">
 
-        <!-- Font: Seller/Landing self-hosts Plus Jakarta Sans (.woff2 via Vite); other portals retain shared font link -->
         @if(($page['component'] ?? '') !== 'Seller/Landing')
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet" />

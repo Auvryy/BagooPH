@@ -82,7 +82,7 @@ class CapabilitiesTest extends TestCase
 
     public function test_published_disabled_fixture_matches_the_executed_response(): void
     {
-        $fixture = json_decode(file_get_contents(base_path('docs/api/buyer-mobile-contract-handoff/capabilities/disabled.json')), true, flags: JSON_THROW_ON_ERROR);
+        $fixture = json_decode(file_get_contents(base_path('tests/Fixtures/api/buyer-mobile-contract-handoff/capabilities/disabled.json')), true, flags: JSON_THROW_ON_ERROR);
         $response = $this->getJson($fixture['request']['path'])->assertStatus($fixture['response']['status']);
         $this->assertSame($fixture['response']['body'], $response->json());
         $this->assertSame($fixture['response']['headers']['Cache-Control'], $response->headers->get('Cache-Control'));
