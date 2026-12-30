@@ -20,7 +20,7 @@ export default function LossQueue({ cases, reviewCandidates, filters }: { cases:
     filters: { view: string; search: string; status: string; order_id?: number } }) {
     const form = useForm(filters);
     const submit = (event: FormEvent) => { event.preventDefault(); if (!form.processing) form.get('/return-liabilities', { preserveState: true, preserveScroll: true }); };
-    return <ReturnLayout title="Return liabilities"><Head title="Parcel loss finances" /><main className="mx-auto max-w-5xl space-y-6 py-4">
+    return <ReturnLayout title="Return liabilities"><Head title="Parcel loss finances" /><div className="mx-auto max-w-5xl space-y-6 py-4">
         <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ShieldCheck className="h-6 w-6 text-[#E00D42]" />Parcel loss finances</h1><p className="mt-2 text-sm text-slate-600">Reviewed loss amounts and their financial history.</p></header>
         <FinancialCaseNav view="losses" orderId={filters.order_id} />
         {filters.order_id && <Link href="/return-liabilities?view=losses" className={button}>Show all orders</Link>}
@@ -43,5 +43,5 @@ export default function LossQueue({ cases, reviewCandidates, filters }: { cases:
                 : <p className="text-sm text-slate-600">No eligible loss reviews on this observation page.</p>}
             <Pages value={reviewCandidates} label="Missing observation pages" />
         </section>}
-    </main></ReturnLayout>;
+    </div></ReturnLayout>;
 }

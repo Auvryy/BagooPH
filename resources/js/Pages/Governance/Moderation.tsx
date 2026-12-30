@@ -191,7 +191,21 @@ interface Props {
 const formatPesos = (cents: number) =>
     `PHP ${(cents / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const scopeLabel = (scope: string) => scope.replaceAll('_', ' ');
+const formatEnum = (value: string) => {
+    const cleaned = value.replaceAll('_', ' ').replaceAll('-', ' ').toLowerCase();
+    return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : '';
+};
+
+const scopeLabel = (scope: string) => formatEnum(scope);
+
+type ModerationTab = 'sanctions' | 'penalties' | 'scale' | 'reviews' | 'signals';
+const MODERATION_TABS: readonly ModerationTab[] = ['sanctions', 'penalties', 'scale', 'reviews', 'signals'];
+
+function readInitialModerationTab(): ModerationTab {
+    if (typeof window === 'undefined') return 'sanctions';
+    const param = new URLSearchParams(window.location.search).get('tab');
+    return MODERATION_TABS.includes(param as ModerationTab) ? (param as ModerationTab) : 'sanctions';
+}
 
 export default function GovernanceModeration({
     adminId,
@@ -208,9 +222,19 @@ export default function GovernanceModeration({
     constants,
 }: Props) {
     const flash = usePage<PageProps>().props.flash as { success?: string; error?: string } | undefined;
-    const [tab, setTab] = useState<'sanctions' | 'penalties' | 'scale' | 'reviews' | 'signals'>('sanctions');
+    const [tab, setTab] = useState<ModerationTab>(() => readInitialModerationTab());
+    const [subjectSearch, setSubjectSearch] = useState('');
     const [actionNotes, setActionNotes] = useState<Record<string, string>>({});
     const [busyKey, setBusyKey] = useState<string | null>(null);
+
+    const selectTab = (next: ModerationTab) => {
+        setTab(next);
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', next);
+            window.history.replaceState({}, '', url.toString());
+        }
+    };
 
     const sanctionForm = useForm({
         subject_type: 'buyer',
@@ -239,11 +263,24 @@ export default function GovernanceModeration({
     });
 
     const subjectChoices = () => {
-        if (sanctionForm.data.subject_type === 'buyer') return subjects.buyers;
-        if (sanctionForm.data.subject_type === 'seller') return subjects.sellers;
-        if (sanctionForm.data.subject_type === 'shop') return subjects.shops;
-        return subjects.companies;
+        const list =
+            sanctionForm.data.subject_type === 'buyer'
+                ? subjects.buyers
+                : sanctionForm.data.subject_type === 'seller'
+                  ? subjects.sellers
+                  : sanctionForm.data.subject_type === 'shop'
+                    ? subjects.shops
+                    : subjects.companies;
+        const query = subjectSearch.trim().toLowerCase();
+        if (!query) return list;
+        return list.filter(
+            item =>
+                item.name.toLowerCase().includes(query) ||
+                String(item.id).includes(query) ||
+                ('email' in item && item.email.toLowerCase().includes(query)),
+        );
     };
+    const filteredSubjects = subjectChoices();
 
     const submitAction = (key: string, url: string, payload: Record<string, string | number | boolean | null | undefined>) => {
         setBusyKey(key);
@@ -274,7 +311,7 @@ export default function GovernanceModeration({
                 <section className="rounded-2xl border border-slate-300 bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
-                            <h1 className="text-lg font-bold text-slate-900">Evidence-Based Enforcement & Review Moderation</h1>
+                            <h2 className="text-lg font-bold text-slate-900">Evidence-Based Enforcement &amp; Review Moderation</h2>
                             <p className="mt-1 text-xs leading-relaxed text-slate-600">
                                 Every scoped restriction, financial penalty, weigh-in tariff delta, and review action requires documented evidence and supports independent appeals. Keyword signals and last custody scans never auto-punish accounts.
                             </p>
@@ -315,7 +352,7 @@ export default function GovernanceModeration({
                                 <button
                                     key={String(id)}
                                     type="button"
-                                    onClick={() => setTab(id as typeof tab)}
+                                    onClick={() => selectTab(id as ModerationTab)}
                                     className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
                                         active
                                             ? 'bg-brand-50 text-brand-700'
@@ -340,34 +377,71 @@ export default function GovernanceModeration({
                             className="space-y-4 rounded-2xl border border-slate-300 bg-white p-5"
                         >
                             <h2 className="text-sm font-bold text-slate-900">Issue Scoped Sanction or Warning</h2>
-                            <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div className="space-y-3 text-xs">
+                                <div className="grid grid-cols-2 gap-3">
+                                    <label className="block font-semibold text-slate-700">
+                                        Subject Type
+                                        <select
+                                            value={sanctionForm.data.subject_type}
+                                            onChange={e => {
+                                                const next = e.target.value;
+                                                const list = next === 'buyer' ? subjects.buyers : next === 'seller' ? subjects.sellers : next === 'shop' ? subjects.shops : subjects.companies;
+                                                setSubjectSearch('');
+                                                sanctionForm.setData({ ...sanctionForm.data, subject_type: next, subject_id: String(list[0]?.id ?? '') });
+                                            }}
+                                            className="mt-1 w-full rounded-lg border-slate-300 text-xs"
+                                        >
+                                            <option value="buyer">Buyer</option>
+                                            <option value="seller">Seller</option>
+                                            <option value="shop">Shop (Catalog)</option>
+                                            <option value="company">Logistics Company</option>
+                                        </select>
+                                    </label>
+                                    <label className="block font-semibold text-slate-700">
+                                        Search Account
+                                        <input
+                                            type="search"
+                                            value={subjectSearch}
+                                            onChange={e => {
+                                                const query = e.target.value;
+                                                setSubjectSearch(query);
+                                                const list =
+                                                    sanctionForm.data.subject_type === 'buyer'
+                                                        ? subjects.buyers
+                                                        : sanctionForm.data.subject_type === 'seller'
+                                                          ? subjects.sellers
+                                                          : sanctionForm.data.subject_type === 'shop'
+                                                            ? subjects.shops
+                                                            : subjects.companies;
+                                                const normalized = query.trim().toLowerCase();
+                                                const matches = normalized
+                                                    ? list.filter(
+                                                          item =>
+                                                              item.name.toLowerCase().includes(normalized) ||
+                                                              String(item.id).includes(normalized) ||
+                                                              ('email' in item && item.email.toLowerCase().includes(normalized)),
+                                                      )
+                                                    : list;
+                                                if (matches.length > 0 && !matches.some(item => String(item.id) === sanctionForm.data.subject_id)) {
+                                                    sanctionForm.setData('subject_id', String(matches[0].id));
+                                                }
+                                            }}
+                                            placeholder="Name, email, or ID"
+                                            className="mt-1 w-full rounded-lg border-slate-300 text-xs"
+                                        />
+                                    </label>
+                                </div>
                                 <label className="block font-semibold text-slate-700">
-                                    Subject Type
-                                    <select
-                                        value={sanctionForm.data.subject_type}
-                                        onChange={e => {
-                                            const next = e.target.value;
-                                            const list = next === 'buyer' ? subjects.buyers : next === 'seller' ? subjects.sellers : next === 'shop' ? subjects.shops : subjects.companies;
-                                            sanctionForm.setData({ ...sanctionForm.data, subject_type: next, subject_id: String(list[0]?.id ?? '') });
-                                        }}
-                                        className="mt-1 w-full rounded-lg border-slate-300 text-xs"
-                                    >
-                                        <option value="buyer">Buyer</option>
-                                        <option value="seller">Seller</option>
-                                        <option value="shop">Shop (Catalog)</option>
-                                        <option value="company">Logistics Company</option>
-                                    </select>
-                                </label>
-                                <label className="block font-semibold text-slate-700">
-                                    Subject Account
+                                    Subject Account ({filteredSubjects.length})
                                     <select
                                         value={sanctionForm.data.subject_id}
                                         onChange={e => sanctionForm.setData('subject_id', e.target.value)}
                                         className="mt-1 w-full rounded-lg border-slate-300 text-xs"
                                     >
-                                        {subjectChoices().map(item => (
+                                        {filteredSubjects.map(item => (
                                             <option key={item.id} value={item.id}>#{item.id} — {item.name}</option>
                                         ))}
+                                        {filteredSubjects.length === 0 && <option value="">No matching accounts</option>}
                                     </select>
                                 </label>
                             </div>
@@ -443,7 +517,7 @@ export default function GovernanceModeration({
                                                         s.status === 'active' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
                                                     }`}>{s.status}</span>
                                                 </div>
-                                                <span className="text-slate-500">{s.subject_type} #{s.subject_id} {s.subject_user ? `· ${s.subject_user.name}` : ''}</span>
+                                                <span className="text-slate-500">{formatEnum(s.subject_type)} #{s.subject_id} {s.subject_user ? `· ${s.subject_user.name}` : ''}</span>
                                             </div>
                                             <p className="mt-2 font-medium text-slate-800">{s.reason}</p>
                                             {s.evidence_summary && <p className="mt-1 text-slate-600">Evidence: {s.evidence_summary}</p>}
@@ -603,9 +677,9 @@ export default function GovernanceModeration({
                                             <div className="flex items-center gap-2">
                                                 <span className="font-bold text-slate-900">{p.reference}</span>
                                                 <span className="font-bold text-[#C20836]">{formatPesos(p.amount_cents)}</span>
-                                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold capitalize text-slate-700">{p.status.replaceAll('_', ' ')}</span>
+                                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">{formatEnum(p.status)}</span>
                                             </div>
-                                            <span className="text-slate-500">{p.subject_type} #{p.subject_id} {p.subject_user ? `· ${p.subject_user.name}` : ''}</span>
+                                            <span className="text-slate-500">{formatEnum(p.subject_type)} #{p.subject_id} {p.subject_user ? `· ${p.subject_user.name}` : ''}</span>
                                         </div>
                                         <p className="mt-2 font-medium text-slate-800">{p.reason}</p>
                                         <p className="mt-1 text-slate-600">Evidence: {p.evidence_summary}</p>
@@ -703,7 +777,7 @@ export default function GovernanceModeration({
                                                 Propose Tariff Charge
                                             </button>
                                         )}
-                                        {log.penalty && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold">{log.penalty.reference} ({log.penalty.status})</span>}
+                                        {log.penalty && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold">{log.penalty.reference} ({formatEnum(log.penalty.status)})</span>}
                                     </article>
                                 ))}
                                 {scaleLogs.length === 0 && <p className="text-xs text-slate-500">No scale discrepancy readings logged yet.</p>}
@@ -720,10 +794,10 @@ export default function GovernanceModeration({
                                 <article key={d.id} className="rounded-xl border border-slate-200 p-4 text-xs space-y-2">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="font-bold text-slate-900">{d.reference} · {d.review?.product?.name ?? `Review #${d.review_id}`}</span>
-                                        <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800">{d.status.replaceAll('_', ' ')}</span>
+                                        <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800">{formatEnum(d.status)}</span>
                                     </div>
                                     <p className="text-slate-700">Review ({d.review?.rating}/5): “{d.review?.comment ?? 'Rating only'}”</p>
-                                    <p className="text-slate-600">Seller ({d.shop?.name}) claim ({d.reason_code}): {d.seller_evidence}</p>
+                                    <p className="text-slate-600">Seller ({d.shop?.name}) claim ({formatEnum(d.reason_code)}): {d.seller_evidence}</p>
                                     {d.buyer_appeal_reason && <p className="rounded-lg bg-amber-50 p-2 text-amber-900">Buyer appeal: {d.buyer_appeal_reason}</p>}
 
                                     {d.status === 'pending' && (
@@ -857,10 +931,10 @@ export default function GovernanceModeration({
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
                                         <span className="font-bold text-slate-900">{sig.reference}</span>
-                                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold">{sig.signal_type.replaceAll('_', ' ')}</span>
+                                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold">{formatEnum(sig.signal_type)}</span>
                                         <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">Non-Punitive Signal</span>
                                     </div>
-                                    <span className="capitalize font-semibold text-slate-700">{sig.status.replaceAll('_', ' ')}</span>
+                                    <span className="font-semibold text-slate-700">{formatEnum(sig.status)}</span>
                                 </div>
                                 <p className="text-slate-700">{sig.summary}</p>
                                 {sig.matched_terms && sig.matched_terms.length > 0 && (
@@ -868,7 +942,7 @@ export default function GovernanceModeration({
                                 )}
                                 {sig.buyer_checkin_response && (
                                     <p className="rounded-lg bg-amber-50 p-2 font-medium text-amber-900">
-                                        Buyer safety check-in: {sig.buyer_checkin_response.replaceAll('_', ' ')} {sig.buyer_checkin_notes ? `— ${sig.buyer_checkin_notes}` : ''}
+                                        Buyer safety check-in: {formatEnum(sig.buyer_checkin_response)} {sig.buyer_checkin_notes ? `— ${sig.buyer_checkin_notes}` : ''}
                                     </p>
                                 )}
                                 {['open', 'checked_in'].includes(sig.status) && (

@@ -1,6 +1,7 @@
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
+import type { PageProps } from '@/types';
 
 type Evidence = { actorName?: string; id?: number; reference: string; event_type?: string; reason_code?: string; attempt_number?: number; notes?: string; attempted_at?: string; created_at?: string; retry_at?: string };
 type Detail = { kind: string; id: number; reference: string; reason: string; companyName: string | null; orderNumber: string | null; trackingNumber: string | null; status: string; responsibleName: string | null; blocker: string | null; canResolve: boolean; sourceToken: string; recoveryUrl: string | null; financialReviewUrl?: string | null; candidates: { id: number; name: string; role: string }[];
@@ -10,15 +11,28 @@ const human = (value: string) => value.replaceAll('_', ' ').replaceAll('-', ' ')
 const when = (value?: string) => value ? new Date(value).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : 'Not recorded';
 
 export default function ExceptionDetail({ exception: item, requestToken }: { exception: Detail; requestToken: string }) {
+    const flash = usePage<PageProps>().props.flash as { success?: string; error?: string } | undefined;
     const form = useForm({ action: 'assign', responsible_user_id: '', reason: '', source_token: item.sourceToken, request_token: requestToken });
     useEffect(() => { form.setData(data => ({ ...data, source_token: item.sourceToken, request_token: requestToken })); }, [item.sourceToken, requestToken]);
     const claim = item.state.source.details;
+    const deliveryStatus = item.state.parcel?.delivery_status ?? '';
+    const deliveryCompleted = ['delivered', 'customer_collected', 'completed'].includes(deliveryStatus);
     const inputClass = 'mt-1.5 block w-full rounded-lg border border-zinc-200/90 bg-white px-3.5 py-2 text-xs font-medium text-ink-900 shadow-2xs focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15';
 
     return (
         <DashboardLayout title="Exception review" subtitle={item.orderNumber ?? item.reference}>
             <Head title="Exception review" />
             <div className="space-y-5">
+                {flash?.success && (
+                    <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
+                        {flash.success}
+                    </div>
+                )}
+                {flash?.error && (
+                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+                        {flash.error}
+                    </div>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link href="/exceptions" className="inline-flex items-center rounded-lg border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-brand-500 shadow-2xs hover:bg-zinc-50">
                         Back to delivery exceptions
@@ -47,6 +61,8 @@ export default function ExceptionDetail({ exception: item, requestToken }: { exc
                                 ? 'This order does not use COD.'
                                 : item.state.cash.holderName
                                 ? `${item.state.cash.holderName} · ₱${((item.state.cash.amount_cents ?? 0) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
+                                : !deliveryCompleted && !item.state.cash.reference
+                                ? 'No COD collected (delivery not completed)'
                                 : 'Cash holder is unverified.'}
                         </p>
                         {item.state.cash.reference && <p className="mt-1 tabular-nums text-xs text-zinc-500">Cash record: {item.state.cash.reference}</p>}
@@ -112,8 +128,12 @@ export default function ExceptionDetail({ exception: item, requestToken }: { exc
                     <form
                         onSubmit={e => {
                             e.preventDefault();
-                            const data = { ...form.data };
-                            if (data.action === 'resolve') delete (data as Partial<typeof data>).responsible_user_id;
+                            const data = { ...form.data } as Record<string, string | number>;
+                            if (data.action === 'resolve') {
+                                delete data.responsible_user_id;
+                            } else if (data.responsible_user_id !== '') {
+                                data.responsible_user_id = Number(data.responsible_user_id);
+                            }
                             form.transform(() => data);
                             form.post(`/exceptions/${item.kind}/${item.id}`, { preserveScroll: true, onSuccess: () => form.reset('reason') });
                         }}
@@ -145,7 +165,11 @@ export default function ExceptionDetail({ exception: item, requestToken }: { exc
                             Reason
                             <textarea required minLength={5} maxLength={1000} className={inputClass} value={form.data.reason} onChange={e => form.setData('reason', e.target.value)} />
                         </label>
-                        {Object.entries(form.errors).map(([key, error]) => <p key={key} className="text-xs text-rose-700">{error}</p>)}
+                        {Object.keys(form.errors).length > 0 && (
+                            <div role="alert" className="space-y-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                                {Object.entries(form.errors).map(([key, error]) => <p key={key}>{error}</p>)}
+                            </div>
+                        )}
                         <button disabled={form.processing} className="rounded-lg bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-600 disabled:opacity-50">
                             Record decision
                         </button>
