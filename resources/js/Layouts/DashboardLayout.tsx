@@ -73,8 +73,13 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const [hubSwitcherOpen, setHubSwitcherOpen] = useState(false);
     const [switchingHub, setSwitchingHub] = useState<number | null>(null);
+    const [dismissedFlash, setDismissedFlash] = useState<{ success?: string; error?: string }>({});
     const hubSwitchPending = React.useRef(false);
     const userMenuTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+    React.useEffect(() => {
+        setDismissedFlash({});
+    }, [flash.success, flash.error]);
 
     const user = auth.user;
     const financialReturn = ['Returns/Liability', 'Returns/Liabilities', 'Finance/ShipmentReview', 'Finance/ShipmentOutcome'].includes(component);
@@ -285,7 +290,7 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
     const WorkspaceLink = ['seller', 'logistics', 'admin'].includes(role) ? PortalLink : Link;
 
     return (
-        <div className={`h-screen w-full flex overflow-hidden bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-[#E00D42] selection:text-white ${role === 'logistics' ? 'logistics-workspace' : ''}`}>
+        <div className={`h-screen w-full max-w-full flex overflow-hidden bg-[#F8FAFC] text-slate-900 font-sans antialiased selection:bg-[#E00D42] selection:text-white ${role === 'logistics' ? 'logistics-workspace' : ''}`}>
             
             {['seller', 'logistics', 'admin'].includes(role) && <CatalogueNavigationNotice />}
             {/* Backdrop for mobile drawer */}
@@ -580,8 +585,8 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                     </div>
 
                     {/* Topbar Actions & User Avatar */}
-                    <div className="flex items-center gap-2.5 shrink-0">
-                        {actions}
+                    <div className="flex items-center gap-2 shrink-0">
+                        {actions && <div className="hidden sm:flex items-center gap-2">{actions}</div>}
                         <NotificationLink />
 
                         {/* Merchant / Admin User Avatar Interactive Dropdown */}
@@ -609,7 +614,7 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                                 )}
                                 <div className="hidden sm:block text-left font-sans">
                                     <div className="flex items-center gap-1">
-                                        <p className="text-xs font-semibold text-[#121316] leading-tight group-hover:text-[#E00D42] transition">{user?.name}</p>
+                                        <p className="max-w-[180px] truncate text-xs font-semibold text-[#121316] leading-tight group-hover:text-[#E00D42] transition">{user?.name}</p>
                                         <ChevronDown className={`w-3 h-3 text-zinc-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
                                     </div>
                                     <span className="text-[10px] text-zinc-500 font-medium">
@@ -742,22 +747,47 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                     </div>
                 </header>
 
-                {/* Flash Alerts */}
-                {flash.success && (
-                    <div className={`py-2.5 px-6 font-sans flex items-center gap-2 shrink-0 ${lx ? 'bg-success-soft text-success border-b border-success/20 text-sm font-medium' : 'bg-emerald-600 text-white text-xs font-bold shadow-xs'}`}>
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{flash.success}</span>
+                {/* Mobile Topbar Actions Sub-Bar */}
+                {actions && (
+                    <div className={`sm:hidden flex flex-wrap items-center gap-2 border-b px-4 py-2.5 shrink-0 ${lx ? 'bg-white border-line-200' : 'bg-white/95 border-zinc-200/80'}`}>
+                        {actions}
                     </div>
                 )}
-                {flash.error && (
-                    <div className={`py-2.5 px-6 font-sans shrink-0 ${lx ? 'bg-brand-50 text-brand-700 border-b border-brand-100 text-sm font-medium' : 'bg-[#E00D42] text-white text-xs font-bold shadow-xs'}`}>
-                        {flash.error}
+
+                {/* Flash Alerts */}
+                {flash.success && dismissedFlash.success !== flash.success && (
+                    <div className={`py-2.5 px-4 sm:px-6 font-sans flex items-center justify-between gap-2 shrink-0 ${lx ? 'bg-success-soft text-success border-b border-success/20 text-sm font-medium' : 'bg-emerald-600 text-white text-xs font-bold shadow-xs'}`}>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <span className="break-words">{flash.success}</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setDismissedFlash(prev => ({ ...prev, success: flash.success ?? undefined }))}
+                            aria-label="Dismiss notification"
+                            className={`rounded p-1 shrink-0 transition cursor-pointer ${lx ? 'text-success hover:bg-success/10' : 'text-white/90 hover:bg-white/15'}`}
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                )}
+                {flash.error && dismissedFlash.error !== flash.error && (
+                    <div className={`py-2.5 px-4 sm:px-6 font-sans flex items-center justify-between gap-2 shrink-0 ${lx ? 'bg-brand-50 text-brand-700 border-b border-brand-100 text-sm font-medium' : 'bg-[#E00D42] text-white text-xs font-bold shadow-xs'}`}>
+                        <span className="break-words min-w-0">{flash.error}</span>
+                        <button
+                            type="button"
+                            onClick={() => setDismissedFlash(prev => ({ ...prev, error: flash.error ?? undefined }))}
+                            aria-label="Dismiss notification"
+                            className={`rounded p-1 shrink-0 transition cursor-pointer ${lx ? 'text-brand-700 hover:bg-brand-100' : 'text-white/90 hover:bg-white/15'}`}
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
                     </div>
                 )}
 
                 {/* Body Content */}
-                <main className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 ${lx ? 'bg-surface-50' : 'bg-[#F8FAFC]'}`} id="portal-main">
-                    <div className="max-w-7xl mx-auto space-y-6">
+                <main className={`flex-1 min-w-0 max-w-full overflow-x-hidden overflow-y-auto p-4 sm:p-6 lg:p-8 ${lx ? 'bg-surface-50' : 'bg-[#F8FAFC]'}`} id="portal-main">
+                    <div className="max-w-7xl min-w-0 w-full mx-auto space-y-6">
                         {adminArea && <AdminSectionTabs label={adminArea.label} tabs={adminArea.tabs} />}
                         {/* Account sub-pages (activity, closure, identity corrections) always lead back to the account and the list. */}
                         {role === 'admin' && accountSubPage && <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] text-ink-600">

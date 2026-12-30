@@ -177,9 +177,9 @@ export default function CourierLayout({ children, title, subtitle, isOnline = fa
                 </header>
 
                 <main id="rider-content" tabIndex={-1} className={courierClasses('outline-none', isChat ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'mx-auto max-w-7xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 xl:pb-8')}>
-                    {!isChat && !hidePageHeading && <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-5">
-                        <div className="min-w-0 flex-1"><h1 className="break-words text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>{subtitle && <div className="mt-2 max-w-2xl break-words text-sm leading-relaxed text-slate-600">{subtitle}</div>}</div>
-                        <div className="flex flex-wrap items-center gap-2">{actions}<time dateTime={courierDayKey(today)} className="inline-flex min-h-12 items-center gap-2 text-xs font-medium text-slate-500"><CalendarDays className="h-4 w-4" aria-hidden="true" />{dateLabel}</time></div>
+                    {!isChat && !hidePageHeading && <div className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="w-full min-w-0 sm:flex-1"><h1 className="break-words text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>{subtitle && <div className="mt-2 max-w-2xl break-words text-sm leading-relaxed text-slate-600">{subtitle}</div>}</div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}<time dateTime={courierDayKey(today)} className="inline-flex min-h-12 items-center gap-2 text-xs font-medium text-slate-500"><CalendarDays className="h-4 w-4" aria-hidden="true" />{dateLabel}</time></div>
                     </div>}
                     <div className={courierClasses('shrink-0', isChat && 'px-4 sm:px-6')}>
                         <p role="status" className={refreshResult ? 'my-3 text-sm text-slate-600' : 'sr-only'}>{refreshResult}</p>

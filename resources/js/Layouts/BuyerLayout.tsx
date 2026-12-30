@@ -39,6 +39,7 @@ interface Props {
     hideHeader?: boolean;
     hideFooter?: boolean;
     hideCustomerCare?: boolean;
+    hideChatLauncher?: boolean;
     fullHeight?: boolean;
     topBanner?: React.ReactNode;
 }
@@ -50,6 +51,7 @@ export default function BuyerLayout({
     hideHeader = false,
     hideFooter = false,
     hideCustomerCare = false,
+    hideChatLauncher = false,
     fullHeight = false,
     topBanner,
 }: Props) {
@@ -58,6 +60,19 @@ export default function BuyerLayout({
     const user = auth.user;
     // Sellers, riders, hub staff and admins can browse the storefront, but buyer pages (Bag, orders, messages) are not theirs.
     const shopper = !user || user.role === 'buyer';
+    const trackHref = user ? route('buyer.orders.index') : route('track.show');
+    const suppressChatLauncher = hideChatLauncher || Boolean(
+        route().current('buyer.messages')
+        || route().current('messages')
+        || route().current('checkout.*')
+        || route().current('buyer.checkout*')
+        || route().current('cart.*')
+        || route().current('buyer.cart*')
+        || route().current('buyer.product.show')
+        || route().current('product.show')
+        || route().current('buyer.orders.show')
+        || route().current('notifications.*')
+    );
     const portalHome = ({ seller: '/seller/dashboard', admin: '/admin/dashboard', logistics: '/hub', courier: '/courier/deliveries' } as Record<string, string>)[user?.role ?? ''] ?? '/';
 
     const [logoutFeedback, setLogoutFeedback] = useState<string | null>(null);
@@ -172,26 +187,29 @@ export default function BuyerLayout({
                 <>
                     {/* 1. TOP UTILITY BAR (VIBRANT BRAND ACCENT) */}
                     <div className="bg-[#C20836] text-white/90 text-xs border-b border-[#A8062E] shrink-0 font-sans">
-                <div className="max-w-[1536px] mx-auto px-2 sm:px-3 md:px-4 py-1.5 flex items-center justify-between font-sans text-xs">
+                <div className="max-w-[1536px] mx-auto px-2 sm:px-3 md:px-4 py-0.5 flex items-center justify-between gap-2 font-sans text-xs">
                     {/* Phones keep one line: Seller Centre and Courier Fleet; the rest shows from small tablets up. */}
-                    <div className="flex min-w-0 items-center gap-3 whitespace-nowrap sm:gap-4">
-                        <a href={sellerUrl} className="hover:text-white transition flex items-center gap-1.5 font-bold text-white">
+                    <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap sm:gap-4">
+                        <a href={sellerUrl} className="hover:text-white transition inline-flex min-h-9 items-center gap-1.5 py-1.5 font-bold text-white">
                             <Store className="w-3.5 h-3.5 text-amber-300" />
                             <span>Seller Centre</span>
                         </a>
                         <span className="text-white/30 hidden sm:inline">|</span>
-                        <a href={sellerRegisterUrl} className="hover:text-white transition text-white/90 font-medium hidden sm:inline">
+                        <a href={sellerRegisterUrl} className="hover:text-white transition text-white/90 font-medium hidden sm:inline-flex min-h-9 items-center py-1.5">
                             <span>Start Selling</span>
                         </a>
                         <span className="text-white/30">|</span>
-                        <a href={courierUrl} className="hover:text-white transition flex items-center gap-1.5 text-white/90 font-medium">
+                        <a href={courierUrl} className="hover:text-white transition inline-flex min-h-9 items-center gap-1.5 py-1.5 text-white/90 font-medium">
                             <Truck className="w-3.5 h-3.5 text-emerald-300" />
                             <span>Courier Fleet</span>
                         </a>
                     </div>
 
-                    <div className="flex items-center gap-4 text-white/90 font-medium">
-                        {shopper && <PortalLink href={route('buyer.orders.index')} className="hover:text-white transition hidden sm:inline">Track Order</PortalLink>}
+                    <div className="flex items-center gap-3 sm:gap-4 text-white/90 font-medium shrink-0">
+                        <PortalLink href={trackHref} className="hover:text-white transition inline-flex min-h-9 items-center py-1.5 whitespace-nowrap">
+                            <span className="sm:hidden">Track</span>
+                            <span className="hidden sm:inline">Track Order</span>
+                        </PortalLink>
                         <span className="text-white/30 hidden sm:inline">|</span>
                         <span className="text-amber-300 font-bold hidden sm:inline">PHP ₱ (PH)</span>
                     </div>
@@ -522,7 +540,7 @@ export default function BuyerLayout({
                 </div>
             )}
 
-            {!hideHeader && shopper && !route().current('buyer.messages') && !route().current('messages') && (
+            {!hideHeader && shopper && !suppressChatLauncher && (
                 <BuyerChatLauncher href={user ? route('buyer.messages') : route('login')} unreadCount={unreadMessagesCount} />
             )}
 
@@ -538,7 +556,7 @@ export default function BuyerLayout({
                         <ul className="space-y-2 text-slate-500">
                             <li><PortalLink href={route('marketplace')} className="hover:text-[#E00D42]">Marketplace Home</PortalLink></li>
                             <li><PortalLink href={route('buyer.search')} className="hover:text-[#E00D42]">Search 14 Departments</PortalLink></li>
-                            {shopper && <li><PortalLink href={route('buyer.orders.index')} className="hover:text-[#E00D42]">Track Purchases</PortalLink></li>}
+                            <li><PortalLink href={trackHref} className="hover:text-[#E00D42]">{user ? 'Track Purchases' : 'Track a Parcel'}</PortalLink></li>
                             {shopper && <li><Link href={route('buyer.cart')} className="hover:text-[#E00D42]">Shopping Bag</Link></li>}
                         </ul>
                     </div>
@@ -567,7 +585,6 @@ export default function BuyerLayout({
                         <h5 className="font-bold uppercase text-slate-900 mb-3 tracking-wider text-xs">Help & information</h5>
                         <ul className="space-y-2 text-slate-500">
                             {user?.role === 'buyer' && !hideCustomerCare && <li><CustomerServiceAssistant onOpenMessages={() => router.visit(route('buyer.messages'))} /></li>}
-                            <li><a href={adminUrl} className="hover:text-slate-900 text-slate-600 text-xs">Admin Governance Console</a></li>
                             <li><a href="/terms" className="hover:text-[#E00D42]">Terms of Use</a></li>
                             <li><a href="/privacy" className="hover:text-[#E00D42]">Privacy Notice</a></li>
                             <li><span className="text-slate-400">Strict KYC Compliance Verified</span></li>
