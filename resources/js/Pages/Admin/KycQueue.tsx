@@ -1,7 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { Head, router, useForm } from '@inertiajs/react';
+import axios from 'axios';
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import BulkDecisionResults, { BulkDecisionSummary } from '@/Components/BulkDecisionResults';
 import { PaginatedData, User } from '@/types';
 import {
     ShieldCheck,
@@ -98,7 +100,93 @@ export default function KycQueue({ applicants, filters, stats }: KycQueueProps) 
         review_token: '',
     });
 
-    const decisionProcessing = approvalProcessing || rejectProcessing;
+    // Bulk Selection State
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [bulkReason, setBulkReason] = useState('');
+    const [bulkEvidenceConfirmed, setBulkEvidenceConfirmed] = useState(false);
+    const [bulkProcessing, setBulkProcessing] = useState(false);
+    const [bulkError, setBulkError] = useState('');
+    const [bulkSummary, setBulkSummary] = useState<BulkDecisionSummary | null>(null);
+
+    const pendingApplicants = useMemo(
+        () => applicants.data.filter(applicant => applicant.kyc_status === 'pending_approval'),
+        [applicants.data],
+    );
+    const pendingIdSet = useMemo(() => new Set(pendingApplicants.map(applicant => applicant.id)), [pendingApplicants]);
+    useEffect(() => {
+        setSelectedIds(previous => previous.filter(id => pendingIdSet.has(id)));
+    }, [pendingIdSet]);
+    const selectedApplicants = useMemo(
+        () => pendingApplicants.filter(applicant => selectedIds.includes(applicant.id)),
+        [pendingApplicants, selectedIds],
+    );
+    const allPendingSelected = pendingApplicants.length > 0 && selectedApplicants.length === pendingApplicants.length;
+    const toggleAllPending = () => {
+        setBulkError('');
+        setSelectedIds(allPendingSelected ? [] : pendingApplicants.map(applicant => applicant.id));
+    };
+    const toggleOne = (id: number) => {
+        setBulkError('');
+        setSelectedIds(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
+    };
+
+    const runBulk = async (action: 'approved' | 'rejected') => {
+        if (bulkProcessing || decisionPending.current || selectedApplicants.length === 0) return;
+        const trimmed = bulkReason.trim();
+        if (action === 'rejected' && trimmed.length < 5) {
+            setBulkError('Enter shared rejection feedback of at least 5 characters.');
+            return;
+        }
+        if (action === 'approved' && !bulkEvidenceConfirmed) {
+            setBulkError('Confirm that every required document was inspected in this session.');
+            return;
+        }
+        decisionPending.current = true;
+        setBulkProcessing(true);
+        setBulkError('');
+        setBulkSummary(null);
+        const endpoint = typeof window !== 'undefined' ? `${window.location.pathname.replace(/\/$/, '')}/bulk` : route('admin.kyc.bulk');
+        try {
+            const response = await axios.post(
+                endpoint,
+                {
+                    action,
+                    ...(action === 'rejected' ? { reason: trimmed } : { evidence_confirmed: true }),
+                    items: selectedApplicants.map(applicant => ({ id: applicant.id, review_token: applicant.review_token })),
+                },
+                { headers: { Accept: 'application/json' }, validateStatus: code => code < 500 },
+            );
+            if (response.status === 403) {
+                setBulkError(response.data?.message ?? 'Your account cannot review KYC applications.');
+                return;
+            }
+            if (response.status === 422 && !response.data?.results) {
+                const errors = Object.values(response.data?.errors ?? {}).flat() as string[];
+                setBulkError(errors[0] ?? response.data?.message ?? 'Check your selection and required fields.');
+                return;
+            }
+            const summary = response.data as BulkDecisionSummary;
+            setBulkSummary(summary);
+            const remaining = summary.results.filter(item => item.status !== 'succeeded').map(item => item.id);
+            setSelectedIds(remaining);
+            if (remaining.length === 0) {
+                setBulkReason('');
+                setBulkEvidenceConfirmed(false);
+            }
+            router.reload({ only: ['applicants', 'stats'] });
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                setBulkError(error.response?.data?.message ?? 'Could not record bulk KYC decisions.');
+            } else {
+                setBulkError('Could not record bulk KYC decisions.');
+            }
+        } finally {
+            decisionPending.current = false;
+            setBulkProcessing(false);
+        }
+    };
+
+    const decisionProcessing = approvalProcessing || rejectProcessing || bulkProcessing;
     const closeInspector = () => {
         if (!rejectingApplicant && !decisionPending.current && !decisionProcessing) setInspectingApplicant(null);
     };
@@ -546,12 +634,85 @@ export default function KycQueue({ applicants, filters, stats }: KycQueueProps) 
                     </div>
                 </div>
 
+                {bulkSummary && <BulkDecisionResults summary={bulkSummary} onDismiss={() => setBulkSummary(null)} itemLabel="Applicant" />}
+                {selectedApplicants.length > 0 && (
+                    <div role="region" aria-label="Bulk KYC review actions" className="sticky top-2 z-20 rounded-xl border border-slate-300 bg-white p-4 shadow-md space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-slate-900">
+                                {selectedApplicants.length} pending applicant{selectedApplicants.length === 1 ? '' : 's'} selected
+                            </p>
+                            <button
+                                type="button"
+                                disabled={decisionProcessing}
+                                onClick={() => { setSelectedIds([]); setBulkError(''); setBulkEvidenceConfirmed(false); }}
+                                className="text-xs font-semibold text-slate-700 underline hover:text-slate-900 cursor-pointer disabled:opacity-50"
+                            >
+                                Clear selection
+                            </button>
+                        </div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                            <span className="mb-1 flex items-center justify-between">
+                                <span>Shared rejection feedback (5–1000 chars)</span>
+                                <span className="font-normal text-slate-500">{bulkReason.trim().length}/1000</span>
+                            </span>
+                            <input
+                                type="text"
+                                value={bulkReason}
+                                onChange={e => { setBulkReason(e.target.value); setBulkError(''); }}
+                                maxLength={1000}
+                                disabled={decisionProcessing}
+                                placeholder="Explain required corrections for resubmission"
+                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-[#E00D42] focus:ring-[#E00D42]"
+                            />
+                        </label>
+                        <label className="flex items-start gap-2 text-xs text-slate-700">
+                            <input
+                                type="checkbox"
+                                checked={bulkEvidenceConfirmed}
+                                disabled={decisionProcessing}
+                                onChange={e => { setBulkEvidenceConfirmed(e.target.checked); setBulkError(''); }}
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#E00D42] focus:ring-[#E00D42]"
+                            />
+                            <span>I opened and inspected every required document in this session for each applicant I am approving. Uninspected or incomplete applications are safely blocked by the server.</span>
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                disabled={decisionProcessing || bulkReason.trim().length < 5}
+                                onClick={() => runBulk('rejected')}
+                                className="rounded-lg bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
+                            >
+                                {bulkProcessing ? 'Saving…' : 'Reject selected'}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={decisionProcessing || !bulkEvidenceConfirmed}
+                                onClick={() => runBulk('approved')}
+                                className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                            >
+                                {bulkProcessing ? 'Saving…' : 'Approve inspected selected'}
+                            </button>
+                        </div>
+                        {bulkError && <p role="alert" className="text-xs font-medium text-rose-700">{bulkError}</p>}
+                    </div>
+                )}
+
                 {/* 3. Applicant Data Table */}
                 <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                     <div role="region" aria-label="KYC application table" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E00D42]">
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500">
+                                    <th className="relative w-10 py-3 pl-4 pr-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={allPendingSelected}
+                                            disabled={pendingApplicants.length === 0 || decisionProcessing}
+                                            onChange={toggleAllPending}
+                                            aria-label="Select all pending applicants on this page"
+                                            className="h-4 w-4 rounded border-slate-300 text-[#E00D42] focus:ring-[#E00D42]"
+                                        />
+                                    </th>
                                     <th className="py-3 px-4">Applicant & Contact</th>
                                     <th className="py-3 px-4">Role & Business Specs</th>
                                     <th className="py-3 px-4">Submitted Documents</th>
@@ -562,7 +723,7 @@ export default function KycQueue({ applicants, filters, stats }: KycQueueProps) 
                             <tbody className="divide-y divide-slate-100 text-xs font-sans">
                                 {applicants.data.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="py-12 text-center text-slate-600 font-sans">
+                                        <td colSpan={6} className="py-12 text-center text-slate-600 font-sans">
                                             <FileCheck className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                                             <p className="text-sm font-bold text-slate-600">No applicants matching criteria</p>
                                             <p className="text-xs">All applications in this filter have been processed.</p>
@@ -580,8 +741,22 @@ export default function KycQueue({ applicants, filters, stats }: KycQueueProps) 
                                 ) : (
                                     applicants.data.map((applicant) => {
                                         const docs = getAvailableDocs(applicant);
+                                        const isPending = applicant.kyc_status === 'pending_approval';
+                                        const isSelected = selectedIds.includes(applicant.id);
                                         return (
-                                            <tr key={applicant.id} className="hover:bg-slate-50/70 transition">
+                                            <tr key={applicant.id} className={`transition ${isSelected ? 'bg-rose-50/40' : 'hover:bg-slate-50/70'}`}>
+                                                <td className="py-3.5 pl-4 pr-2">
+                                                    {isPending && (
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isSelected}
+                                                            disabled={decisionProcessing}
+                                                            onChange={() => toggleOne(applicant.id)}
+                                                            aria-label={`Select ${applicant.name}`}
+                                                            className="h-4 w-4 rounded border-slate-300 text-[#E00D42] focus:ring-[#E00D42]"
+                                                        />
+                                                    )}
+                                                </td>
                                                 {/* Applicant */}
                                                 <td className="py-3.5 px-4">
                                                     <div className="flex items-center gap-3">

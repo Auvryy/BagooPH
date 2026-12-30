@@ -539,9 +539,11 @@ $registerAdminRoutes = function () use ($registerResourceRestrictionRoutes, $reg
         Route::get('/users/{user}/activity', [AccountRestrictionController::class, 'show']);
         Route::post('/users/{user}/activity', [AccountRestrictionController::class, 'store']);
         Route::get('/shops', [AdminShopReviewController::class, 'index']);
+        Route::post('/shops/bulk', [AdminShopReviewController::class, 'bulk']);
         Route::post('/shops/{shop}/approve', [AdminShopReviewController::class, 'approve']);
         Route::post('/shops/{shop}/reject', [AdminShopReviewController::class, 'reject']);
         Route::get('/kyc', [AdminKycController::class, 'index']);
+        Route::post('/kyc/bulk', [AdminKycController::class, 'bulk']);
         Route::post('/kyc/{user}/approve', [AdminKycController::class, 'approve']);
         Route::post('/kyc/{user}/reject', [AdminKycController::class, 'reject']);
         Route::get('/products', [AdminDashboardController::class, 'products']);
@@ -574,6 +576,7 @@ $registerAdminRoutes = function () use ($registerResourceRestrictionRoutes, $reg
             Route::post('/{advertisement}/review', [AdminAdvertisementController::class, 'review'])->whereNumber('advertisement');
             Route::get('/{advertisement}/preview', [AdminAdvertisementController::class, 'preview'])->whereNumber('advertisement');
         });
+        Route::post('/products/moderation/bulk', [ProductModerationController::class, 'bulk']);
         Route::get('/products/{product}/moderation', [ProductModerationController::class, 'show']);
         Route::post('/products/{product}/moderation', [ProductModerationController::class, 'store']);
         Route::get('/logistics', [LogisticsHubController::class, 'index']);
@@ -975,9 +978,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/identity-corrections/{correction}/decision', [IdentityCorrectionController::class, 'decide'])->name('identity-corrections.decide');
     Route::post('/users/{user}/activity', [AccountRestrictionController::class, 'store'])->name('users.activity.store');
     Route::get('/shops', [AdminShopReviewController::class, 'index'])->name('shops.index');
+    Route::post('/shops/bulk', [AdminShopReviewController::class, 'bulk'])->name('shops.bulk');
     Route::post('/shops/{shop}/approve', [AdminShopReviewController::class, 'approve'])->name('shops.approve');
     Route::post('/shops/{shop}/reject', [AdminShopReviewController::class, 'reject'])->name('shops.reject');
     Route::get('/kyc', [AdminKycController::class, 'index'])->name('kyc.index');
+    Route::post('/kyc/bulk', [AdminKycController::class, 'bulk'])->name('kyc.bulk');
     Route::post('/kyc/{user}/approve', [AdminKycController::class, 'approve'])->name('kyc.approve');
     Route::post('/kyc/{user}/reject', [AdminKycController::class, 'reject'])->name('kyc.reject');
     Route::get('/products', [AdminDashboardController::class, 'products'])->name('products');
@@ -1012,6 +1017,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::post('/{advertisement}/review', [AdminAdvertisementController::class, 'review'])->whereNumber('advertisement')->name('review');
         Route::get('/{advertisement}/preview', [AdminAdvertisementController::class, 'preview'])->whereNumber('advertisement')->name('preview');
     });
+    Route::post('/products/moderation/bulk', [ProductModerationController::class, 'bulk'])->name('products.moderation.bulk');
     Route::get('/products/{product}/moderation', [ProductModerationController::class, 'show'])->name('products.moderation');
     Route::post('/products/{product}/moderation', [ProductModerationController::class, 'store'])->name('products.moderation.store');
     Route::get('/logistics', [LogisticsHubController::class, 'index'])->name('logistics');

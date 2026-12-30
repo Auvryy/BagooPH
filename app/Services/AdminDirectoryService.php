@@ -89,8 +89,29 @@ class AdminDirectoryService
             ->when(($filters['stock'] ?? null) === 'low', fn (Builder $q) => $q->whereBetween('stock', [1, 5]));
 
         return [
-            'products' => fn () => $this->paginate($query, $filters, $path,
-                ['id', 'name', 'shop_id', 'category_id', 'stock', 'price', 'status', 'compliance_restricted']),
+            'products' => function () use ($filters, $path, $query) {
+                $paginator = $this->paginate($query, $filters, $path,
+                    ['id', 'name', 'shop_id', 'category_id', 'stock', 'price', 'status', 'compliance_restricted']);
+                $ids = $paginator->getCollection()->pluck('id')->all();
+                if ($ids !== []) {
+                    $fullProducts = Product::whereIn('id', $ids)->get()->keyBy('id');
+                    $moderation = app(ProductModerationService::class);
+                    $governance = app(AccountRestrictionService::class);
+                    $paginator->through(function (Product $row) use ($fullProducts, $moderation, $governance): array {
+                        $full = $fullProducts->get($row->id);
+                        $state = $full ? $moderation->state($full) : null;
+
+                        return [
+                            ...$row->toArray(),
+                            'source_token' => $state ? $governance->token($state) : null,
+                            'moderation_actions' => $full ? $moderation->actions($full) : [],
+                            'moderation_eligible' => $state ? ($state['shop_eligible'] && $state['category_eligible']) : false,
+                        ];
+                    });
+                }
+
+                return $paginator;
+            },
             'filters' => array_intersect_key($filters, array_flip(['search', 'shop', 'category', 'status', 'compliance', 'stock'])),
             'shops' => fn () => Shop::query()->orderBy('name')->get(['id', 'name']),
             'categories' => fn () => Category::query()->orderBy('name')->get(['id', 'name']),
