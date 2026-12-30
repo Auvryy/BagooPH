@@ -65,6 +65,24 @@ class CodCashViewService
             $scope->where(fn (Builder $query) => $query->whereHas('order', fn ($order) => $order->whereRaw("order_number LIKE ? ESCAPE '!'", [$term]))
                 ->orWhereHas('delivery', fn ($parcel) => $parcel->whereRaw("tracking_number LIKE ? ESCAPE '!'", [$term])));
         }
+        $stageFilter = $filters['stage'] ?? 'all';
+        if ($stageFilter && $stageFilter !== 'all') {
+            $matchingIds = (clone $scope)->get()->filter(function (CodAccount $account) use ($stageFilter) {
+                $state = $this->state($account);
+                $status = $this->status($account);
+
+                return match ($stageFilter) {
+                    'rider' => $this->cash->atStage($state, 'rider') > 0,
+                    'hub' => $this->cash->atStage($state, 'hub') > 0,
+                    'platform' => $status === 'at_platform',
+                    'reconciled' => $status === 'reconciled',
+                    'difference' => $status === 'difference',
+                    'awaiting_receipt' => $status === 'awaiting_receipt',
+                    default => true,
+                };
+            })->pluck('id')->all();
+            $scope->whereIn('cod_accounts.id', $matchingIds ?: [0]);
+        }
         $accounts = $scope->orderByDesc('updated_at')->orderByDesc('id')->paginate(12)->withQueryString()
             ->through(fn (CodAccount $account) => $this->present($account, $actor, false));
         $legacy = $actor->isAdmin() ? Delivery::with('order')->whereDoesntHave('codAccount')->whereHas('order', fn ($orders) => $orders

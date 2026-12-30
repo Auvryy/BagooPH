@@ -54,7 +54,11 @@ class CodCashController extends Controller
 
     public function index(Request $request, CodCashViewService $views)
     {
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']]);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'stage' => ['nullable', 'in:all,rider,hub,platform,reconciled,difference,awaiting_receipt'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
         $actor = $request->user();
         $data = $views->page($actor, $filters) + ['base' => $this->base($request), 'requestToken' => (string) Str::uuid(),
             'scope' => $this->courierScope($actor)];

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import axios from 'axios';
 import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Landmark, Receipt, Search, Wallet } from 'lucide-react';
 import { CourierDialog, CourierFieldError } from '@/Components/CourierUI';
@@ -10,11 +11,15 @@ interface LegacyRecord { delivery_id: number; order_number: string; tracking_num
 interface Props {
     accounts: { data: CashAccount[]; current_page: number; last_page: number; total: number; prev_page_url: string | null; next_page_url: string | null };
     totals: { expected: number; collected: number; rider: number; hub: number; platform: number; reconciled: number; excess: number; differences: number; unverified: number };
-    legacy: LegacyRecord[]; filters: { q?: string }; base: string; mode: CashMode; isOnline: boolean; can_reconcile: boolean; requestToken: string; scope?: CourierScope;
+    legacy: LegacyRecord[]; filters: { q?: string; stage?: string }; base: string; mode: CashMode; isOnline: boolean; can_reconcile: boolean; requestToken: string; scope?: CourierScope;
 }
 
-export default function CodRecords({ accounts, totals, legacy, filters, base, mode, isOnline, requestToken, scope }: Props) {
+export default function CodRecords({ accounts, totals, legacy, filters, base, mode, isOnline, can_reconcile, requestToken, scope }: Props) {
     const [search, setSearch] = useState(filters.q ?? '');
+    const stage = filters.stage ?? 'all';
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [batchBusy, setBatchBusy] = useState(false);
+    const [batchMessage, setBatchMessage] = useState('');
     const [review, setReview] = useState<LegacyRecord | null>(null);
     const [reason, setReason] = useState('');
     const [reference, setReference] = useState('');
@@ -31,11 +36,56 @@ export default function CodRecords({ accounts, totals, legacy, filters, base, mo
             onFinish: () => { pending.current = false; setBusy(false); },
         });
     };
+    const applyFilter = (nextStage: string, nextSearch = search) => {
+        const params: Record<string, string> = {};
+        if (nextSearch.trim()) params.q = nextSearch.trim();
+        if (nextStage && nextStage !== 'all') params.stage = nextStage;
+        router.get(base, params, { preserveState: true, preserveScroll: true });
+    };
+    const isBatchEligible = (account: CashAccount) => (
+        Boolean(account.pending?.can_receive) || (can_reconcile && account.status === 'at_platform')
+    );
+    const eligibleOnPage = accounts.data.filter(isBatchEligible);
+    const selectedAccounts = accounts.data.filter(a => selectedIds.includes(a.id) && isBatchEligible(a));
+    const toggleSelect = (id: number) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    const runBatch = async () => {
+        if (!selectedAccounts.length || batchBusy) return;
+        setBatchBusy(true);
+        setBatchMessage('');
+        let ok = 0;
+        const failures: string[] = [];
+        const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        for (const account of selectedAccounts) {
+            const action = account.pending?.can_receive ? 'receive' : 'reconcile';
+            const payload: Record<string, string | number | boolean> = {
+                request_token: crypto.randomUUID(),
+                expected_version: account.version,
+                evidence_reference: `BATCH-${account.order_number}-${stamp}`,
+            };
+            if (action === 'receive' && account.pending) {
+                payload.offer_reference = account.pending.reference;
+                payload.received_amount = (account.pending.amount_cents / 100).toFixed(2);
+                payload.receipt_confirmed = true;
+            } else {
+                payload.reason = `Batch platform reconciliation for ${account.order_number}`;
+            }
+            try {
+                await axios.post(`${base}/${account.id}/${action}`, payload, { headers: { Accept: 'application/json' } });
+                ok++;
+            } catch (err) {
+                failures.push(account.order_number + (axios.isAxiosError(err) && err.response?.data?.message ? `: ${err.response.data.message}` : ''));
+            }
+        }
+        setBatchBusy(false);
+        setSelectedIds([]);
+        setBatchMessage(failures.length ? `Processed ${ok}/${selectedAccounts.length}. Skipped: ${failures.join('; ')}` : `Processed ${ok} cash record${ok === 1 ? '' : 's'} cleanly.`);
+        router.reload({ only: ['accounts', 'totals', 'requestToken'] });
+    };
     const metrics = [
-        { label: 'Collected', amount: totals.collected, Icon: Receipt, note: 'Recorded buyer payments' },
-        { label: 'With riders', amount: totals.rider, Icon: Wallet, note: 'Cash still accountable' },
-        { label: 'With hubs', amount: totals.hub, Icon: Building2, note: 'Awaiting platform handover' },
-        { label: 'At platform', amount: totals.platform, Icon: Landmark, note: `${cashMoney(totals.reconciled)} reconciled` },
+        { key: 'all', label: 'Collected', amount: totals.collected, Icon: Receipt, note: 'All recorded buyer payments' },
+        { key: 'rider', label: 'With riders', amount: totals.rider, Icon: Wallet, note: 'Cash still accountable' },
+        { key: 'hub', label: 'With hubs', amount: totals.hub, Icon: Building2, note: 'Awaiting platform handover' },
+        { key: 'platform', label: 'At platform', amount: totals.platform, Icon: Landmark, note: `${cashMoney(totals.reconciled)} reconciled` },
     ];
     return (
         <CashFrame mode={mode} isOnline={isOnline} scope={scope} title="COD cash records">
@@ -51,18 +101,27 @@ export default function CodRecords({ accounts, totals, legacy, filters, base, mo
                         </span>
                     </div>
                     <div className="grid grid-cols-1 divide-y divide-zinc-200/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-                        {metrics.map(({ label, amount, Icon, note }) => (
-                            <div key={label} className="p-4 sm:p-5">
-                                <div className="flex items-center justify-between gap-2">
-                                    <p className="text-xs font-semibold text-zinc-500">{label}</p>
-                                    <span className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200/80 bg-zinc-50 text-zinc-600">
-                                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </span>
-                                </div>
-                                <p className="mt-2.5 break-words tabular-nums text-2xl font-bold tabular-nums text-ink-900">{cashMoney(amount)}</p>
-                                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{note}</p>
-                            </div>
-                        ))}
+                        {metrics.map(({ key, label, amount, Icon, note }) => {
+                            const active = stage === key && key !== 'all';
+                            return (
+                                <button
+                                    key={label}
+                                    type="button"
+                                    onClick={() => applyFilter(active ? 'all' : key)}
+                                    aria-pressed={active}
+                                    className={`p-4 sm:p-5 text-left transition-colors hover:bg-rose-50/40 cursor-pointer ${active ? 'bg-rose-50/70 ring-2 ring-inset ring-[#E00D42]' : ''}`}
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-semibold text-zinc-500">{label}</p>
+                                        <span className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200/80 bg-zinc-50 text-zinc-600">
+                                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </span>
+                                    </div>
+                                    <p className="mt-2.5 break-words tabular-nums text-2xl font-bold text-ink-900">{cashMoney(amount)}</p>
+                                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{note}</p>
+                                </button>
+                            );
+                        })}
                     </div>
                 </section>
 
@@ -84,10 +143,25 @@ export default function CodRecords({ accounts, totals, legacy, filters, base, mo
                         <form
                             onSubmit={event => {
                                 event.preventDefault();
-                                router.get(base, search.trim() ? { q: search.trim() } : {}, { preserveState: true, preserveScroll: true });
+                                applyFilter(stage, search);
                             }}
-                            className="flex w-full items-center gap-2 sm:max-w-sm"
+                            className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
                         >
+                            <label className="sr-only" htmlFor="cash-stage">Filter by cash stage</label>
+                            <select
+                                id="cash-stage"
+                                value={stage}
+                                onChange={event => applyFilter(event.target.value, search)}
+                                className="min-h-11 rounded-lg border border-zinc-200/90 bg-white px-3 py-2 text-xs font-medium text-ink-900 shadow-2xs focus:border-brand-500 focus:outline-none"
+                            >
+                                <option value="all">All stages</option>
+                                <option value="rider">With riders</option>
+                                <option value="hub">With hubs</option>
+                                <option value="awaiting_receipt">Awaiting receipt</option>
+                                <option value="platform">Ready for review</option>
+                                <option value="reconciled">Reconciled</option>
+                                <option value="difference">Differences</option>
+                            </select>
                             <label className="sr-only" htmlFor="cash-search">Search order or waybill</label>
                             <input
                                 id="cash-search"
@@ -107,7 +181,31 @@ export default function CodRecords({ accounts, totals, legacy, filters, base, mo
                         </form>
                     </div>
 
-                    <div className="p-5">
+                    <div className="p-5 space-y-4">
+                        {batchMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">{batchMessage}</p>}
+                        {eligibleOnPage.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs">
+                                <label className="flex items-center gap-2 font-semibold text-zinc-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={eligibleOnPage.every(a => selectedIds.includes(a.id))}
+                                        onChange={e => setSelectedIds(e.target.checked ? eligibleOnPage.map(a => a.id) : [])}
+                                        className="rounded border-zinc-300 text-[#E00D42] focus:ring-[#E00D42]"
+                                    />
+                                    Select all eligible ({eligibleOnPage.length})
+                                </label>
+                                {selectedAccounts.length > 0 && (
+                                    <button
+                                        type="button"
+                                        disabled={batchBusy}
+                                        onClick={() => void runBatch()}
+                                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#E00D42] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#C20836] disabled:opacity-50"
+                                    >
+                                        {batchBusy ? 'Processing…' : `Process ${selectedAccounts.length} selected (${cashMoney(selectedAccounts.reduce((s, a) => s + (a.pending?.amount_cents ?? a.expected_cents), 0))})`}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                         {accounts.data.length === 0 ? (
                             <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50/40 px-5 py-10 text-center">
                                 <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-500 shadow-2xs">
@@ -123,9 +221,20 @@ export default function CodRecords({ accounts, totals, legacy, filters, base, mo
                                 {accounts.data.map(account => (
                                     <article key={account.id} className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs transition-colors hover:border-zinc-300">
                                         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 bg-zinc-50/40 px-4 py-3.5">
-                                            <div>
-                                                <h3 className="text-sm font-bold text-ink-900">{account.order_number}</h3>
-                                                <p className="mt-0.5 break-all tabular-nums text-xs text-zinc-500">{account.tracking_number}</p>
+                                            <div className="flex items-start gap-2.5">
+                                                {isBatchEligible(account) && (
+                                                    <input
+                                                        type="checkbox"
+                                                        aria-label={`Select ${account.order_number} for batch action`}
+                                                        checked={selectedIds.includes(account.id)}
+                                                        onChange={() => toggleSelect(account.id)}
+                                                        className="mt-0.5 rounded border-zinc-300 text-[#E00D42] focus:ring-[#E00D42]"
+                                                    />
+                                                )}
+                                                <div>
+                                                    <h3 className="text-sm font-bold text-ink-900">{account.order_number}</h3>
+                                                    <p className="mt-0.5 break-all tabular-nums text-xs text-zinc-500">{account.tracking_number}</p>
+                                                </div>
                                             </div>
                                             <CashBadge status={account.status} />
                                         </div>

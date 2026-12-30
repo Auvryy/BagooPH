@@ -14,20 +14,22 @@ const titles: Record<Action, string> = { offer: 'Offer a cash handover', receive
 
 function CashActionDialog({ target, account, base, requestToken, onClose }: { target: Target; account: CashDetail; base: string; requestToken: string; onClose: () => void }) {
     const [holderId, setHolderId] = useState(String(target.holderId ?? account.holders.find(holder => holder.can_offer)?.user_id ?? ''));
-    const [recipientId, setRecipientId] = useState('');
     const holder = account.holders.find(person => person.user_id === Number(holderId));
+    const recovery = holder?.stage === 'rider' && account.recovery?.holder_id === holder.user_id && new Date(account.recovery.expires_at).getTime() > Date.now();
+    const recipients = target.action === 'authorize-recovery' || holder?.stage === 'hub' || recovery ? account.recipients.platform : account.recipients.hub;
+    const eligibleRecipients = recipients.filter(person => person.id !== Number(holderId) && (!recovery || person.id === account.recovery?.recipient_id));
+    const [recipientId, setRecipientId] = useState(eligibleRecipients.length === 1 ? String(eligibleRecipients[0].id) : '');
     const difference = target.sourceReference ? account.discrepancies[target.sourceReference] : null;
     const [amount, setAmount] = useState(cashInputPesos(difference ? Math.abs(difference.difference_cents) : holder?.amount_cents ?? 0));
     const [received, setReceived] = useState('');
-    const [reference, setReference] = useState('');
+    const autoRef = `REF-${account.order_number}-${target.action.toUpperCase().slice(0, 3)}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
+    const [reference, setReference] = useState(['offer', 'receive', 'reconcile'].includes(target.action) ? autoRef : '');
     const [reason, setReason] = useState('');
     const [confirmed, setConfirmed] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const pending = useRef(false);
     useCourierRequestError(pending, message => setErrors({ cash: message }));
-    const recovery = holder?.stage === 'rider' && account.recovery?.holder_id === holder.user_id && new Date(account.recovery.expires_at).getTime() > Date.now();
-    const recipients = target.action === 'authorize-recovery' || holder?.stage === 'hub' || recovery ? account.recipients.platform : account.recipients.hub;
     const due = account.pending?.amount_cents ?? 0;
     const counted = cashInputCents(received);
     const delta = counted === null ? null : counted - due;
@@ -71,9 +73,13 @@ function CashActionDialog({ target, account, base, requestToken, onClose }: { ta
                                 value={holderId}
                                 disabled={busy}
                                 onChange={event => {
-                                    setHolderId(event.target.value);
-                                    setRecipientId('');
-                                    const next = account.holders.find(person => person.user_id === Number(event.target.value));
+                                    const nextHolderId = event.target.value;
+                                    setHolderId(nextHolderId);
+                                    const next = account.holders.find(person => person.user_id === Number(nextHolderId));
+                                    const nextRecovery = next?.stage === 'rider' && account.recovery?.holder_id === next.user_id && new Date(account.recovery.expires_at).getTime() > Date.now();
+                                    const nextRecipients = (target.action === 'authorize-recovery' || next?.stage === 'hub' || nextRecovery ? account.recipients.platform : account.recipients.hub)
+                                        .filter(person => person.id !== Number(nextHolderId) && (!nextRecovery || person.id === account.recovery?.recipient_id));
+                                    setRecipientId(nextRecipients.length === 1 ? String(nextRecipients[0].id) : '');
                                     setAmount(cashInputPesos(next?.amount_cents ?? 0));
                                 }}
                                 className={cashInput}
@@ -112,7 +118,17 @@ function CashActionDialog({ target, account, base, requestToken, onClose }: { ta
                             Count the cash received from <strong>{account.pending?.holder_name}</strong>. Expected handover: <strong>{cashMoney(due)}</strong>.
                         </p>
                         <label className="block text-sm font-semibold text-ink-900" htmlFor="cash-counted">
-                            Actual cash counted
+                            <span className="flex flex-wrap items-center justify-between gap-2">
+                                <span>Actual cash counted</span>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => { setReceived(cashInputPesos(due)); setConfirmed(true); }}
+                                    className="inline-flex min-h-9 items-center rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                >
+                                    Exact match ({cashMoney(due)})
+                                </button>
+                            </span>
                             <input id="cash-counted" required inputMode="decimal" autoComplete="off" pattern="(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?" value={received} disabled={busy} onChange={event => setReceived(event.target.value)} placeholder="0.00" className={cashInput} />
                             <CourierFieldError message={errors.received_amount} />
                         </label>
