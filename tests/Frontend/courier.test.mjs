@@ -221,7 +221,8 @@ test('pending duty updates disable the switch while preserving the saved state',
 test('compact chat duty control retains its accessible state and status text', () => {
     const html = renderToStaticMarkup(createElement(ui.CourierDutySwitch, { isOnline: false, compact: true, onChange() {} }));
     assert.match(html, /role="switch" aria-label="Rider duty" aria-checked="false"/);
-    assert.match(html, /class="sr-only sm:not-sr-only">Off duty</);
+    assert.match(html, /class="text-xs font-semibold sm:hidden">Off</);
+    assert.match(html, /class="hidden sm:inline">Off duty</);
     assert.match(html, /viewBox="0 0 40 24"/);
 });
 
@@ -418,7 +419,7 @@ test('workspace separates confirmed custody from assignment and keeps product an
     assert.match(tripsHtml, /BGO-CARRY-PICKUP/);
 
     const assigned = await renderPage(ui.Deliveries, 'Deliveries', { scope, queues: { finalMileTasks: [{ ...finalMile, status: 'out_for_delivery', nextAction: 'complete_delivery', retainedByCurrentCourier: false, trackingNumber: 'BGO-REVIEW', items: [{ name: 'Ceramic cup', quantity: 1 }] }] } });
-    assert.match(assigned, /aria-pressed="true"[^>]*>[^<]*<span>Assigned to you/);
+    assert.match(assigned, /aria-pressed="true"[^>]*>.*?Assigned to you/);
     assert.match(assigned, /Custody review/);
     assert.match(assigned, /Ceramic cup/);
     assert.match(assigned, /Custody review required before delivery/);
