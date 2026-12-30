@@ -189,6 +189,12 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
                     icon: Star, 
                     current: component.startsWith('Seller/Reviews') || route().current('seller.reviews.*') || url.startsWith('/seller/reviews') 
                 },
+                {
+                    name: 'Sales report',
+                    href: route('seller.reports'),
+                    icon: TrendingUp,
+                    current: component === 'Seller/Reports' || route().current('seller.reports') || url.startsWith('/seller/reports')
+                },
                 { 
                     name: 'Disputes & Returns', 
                     href: route('seller.disputes.index'), 

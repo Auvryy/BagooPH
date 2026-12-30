@@ -91,7 +91,7 @@ class SellerProductController extends Controller
 
         $validated = app(SellerListingInput::class)->validate($request, $shop);
 
-        $defaultFallback = '/storage/products/placeholder.webp';
+        $defaultFallback = '/images/product-placeholder.svg';
         $slug = Product::generateUniqueSlug($validated['name']);
 
         // Auto-generate SKU if left blank by the seller

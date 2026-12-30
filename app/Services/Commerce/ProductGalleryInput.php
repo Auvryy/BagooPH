@@ -83,7 +83,7 @@ class ProductGalleryInput
     private function realImage(mixed $url): bool
     {
         return is_string($url) && trim($url) !== '' && ! str_starts_with($url, 'blob:')
-            && parse_url($url, PHP_URL_PATH) !== '/storage/products/placeholder.webp';
+            && ! in_array(parse_url($url, PHP_URL_PATH), ['/storage/products/placeholder.webp', '/images/product-placeholder.svg'], true);
     }
 
     private function invalid(string $message): never

@@ -3,7 +3,7 @@ import BuyerAdvertisements, { Advertisement } from '@/Components/BuyerAdvertisem
 import '../../css/advertisement-preview.css';
 
 export default function AdvertisementPreviewFrame({ banners, selectedId }: { banners: Advertisement[]; selectedId?: number }) {
-    const [mobile, setMobile] = useState(false);
+    const [mobile, setMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false);
     return <div className="space-y-3">
         <div role="group" aria-label="Preview width" className="flex justify-end gap-3">
             <button type="button" onClick={() => setMobile(false)} aria-pressed={!mobile} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm">Desktop</button>

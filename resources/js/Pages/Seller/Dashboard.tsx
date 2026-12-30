@@ -168,7 +168,7 @@ export default function SellerDashboard({ shop, stats, dailySales, dailyDeliveri
                 <AccountEnforcementNotices sanctions={activeSanctions} penalties={unpaidPenalties} title="Shop & Seller Restrictions and Financial Obligations" />
                 <div className="flex justify-end">
                     <PortalLink
-                        href={route('seller.products.index')}
+                        href={route('seller.products.index', { create: 1 })}
                         className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#E00D42] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-xs transition hover:bg-[#C20836]"
                     >
                         <Plus className="w-3.5 h-3.5" />
@@ -696,7 +696,7 @@ export default function SellerDashboard({ shop, stats, dailySales, dailyDeliveri
                                                 </span>
                                             </div>
                                             <PortalLink
-                                                href={route('seller.orders.index')}
+                                                href={route('seller.orders.index', { search: item.order_number })}
                                                 className="px-2.5 py-1.5 rounded-lg bg-[#E00D42] hover:bg-[#C20836] text-white text-[11px] font-bold font-sans transition shadow-2xs cursor-pointer"
                                                 title="Open in Orders Fulfillment"
                                             >

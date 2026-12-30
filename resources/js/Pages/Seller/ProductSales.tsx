@@ -61,7 +61,7 @@ export default function ProductSales({ shop, product, sales }: Props) {
     return <DashboardLayout title="Product sales" subtitle="Schedule promotional prices for your product">
         <Head title={`Sales · ${product.name}`} />
         <Link href={route('seller.products.index')} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-[#E00D42]"><ArrowLeft className="h-4 w-4" />Products</Link>
-        <div className="mb-6 flex items-center gap-4"><img src={product.featured_image || '/storage/products/placeholder.webp'} alt="" className="h-16 w-16 rounded-lg object-cover" /><div><h1 className="text-xl font-bold text-slate-900">{product.name}</h1><p className="mt-1 text-sm text-slate-600">Regular price {money(product.price)} · {product.stock} available</p></div></div>
+        <div className="mb-6 flex items-center gap-4"><img src={product.featured_image || '/images/product-placeholder.svg'} alt="" className="h-16 w-16 rounded-lg object-cover" /><div><h1 className="text-xl font-bold text-slate-900">{product.name}</h1><p className="mt-1 text-sm text-slate-600">Regular price {money(product.price)} · {product.stock} available</p></div></div>
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
             <section className="rounded-lg border border-slate-300 bg-white p-5">
                 <h2 className="font-bold text-slate-900">Sale schedules</h2>

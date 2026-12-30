@@ -842,6 +842,7 @@ Route::middleware('auth')->group(function () {
 | Seller Portal Routes
 |--------------------------------------------------------------------------
 */
+Route::middleware(['auth', 'role:seller'])->get('/store-categories', fn () => redirect()->route('seller.store-tags.index'));
 Route::middleware(['auth', 'role:seller'])->prefix('seller')->name('seller.')->group(function () {
     Route::get('/dashboard', [SellerDashboardController::class, 'index'])->name('dashboard');
     Route::get('/store-categories', fn () => redirect()->route('seller.store-tags.index'))->name('store-categories.index');

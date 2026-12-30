@@ -10,18 +10,14 @@ use App\Services\ShopEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
 
 class SellerStoreCategoryController extends Controller
 {
     use HasSellerShop;
 
-    public function index(Request $request, StoreCategoryService $categories): Response
+    public function index(Request $request, StoreCategoryService $categories): RedirectResponse
     {
-        $shop = $this->getActiveShop($request);
-
-        return Inertia::render('Seller/StoreCategories', ['shop' => $shop, 'categories' => $categories->rows($shop)]);
+        return redirect()->route('seller.store-tags.index');
     }
 
     public function store(Request $request, StoreCategoryService $categories): RedirectResponse

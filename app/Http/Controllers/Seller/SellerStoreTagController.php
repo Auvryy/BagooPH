@@ -18,8 +18,17 @@ class SellerStoreTagController extends Controller
     public function index(Request $request, StoreTagService $tags): Response
     {
         $shop = $this->getActiveShop($request);
+        $shopProducts = $shop->products()
+            ->orderByDesc('id')
+            ->limit(30)
+            ->pluck('name')
+            ->values();
 
-        return Inertia::render('Seller/StoreTags', ['shop' => $shop, 'tags' => $tags->rows($shop)]);
+        return Inertia::render('Seller/StoreTags', [
+            'shop' => $shop,
+            'tags' => $tags->rows($shop),
+            'shopProducts' => $shopProducts,
+        ]);
     }
 
     public function store(Request $request, StoreTagService $tags): RedirectResponse
