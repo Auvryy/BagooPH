@@ -14,7 +14,6 @@ interface Checkpoint {
 interface ParcelData {
     tracking_number: string;
     status: string;
-    status_label?: string;
     delivery_recipient_name: string;
     delivery_phone: string;
     delivery_address: string;
@@ -178,7 +177,11 @@ export default function Tracking({ parcel, searchedNumber, notFound, validationM
 
                                 <div>
                                     <h2 id="parcel-status" className={`text-2xl font-bold leading-8 ${exception ? 'text-warning' : 'text-ink-900'}`}>
-                                        {parcel.status_label ?? statusLabels[parcel.status] ?? 'Status recorded'}
+                                        {parcel.status === 'completed'
+                                            && parcel.checkpoints.some(cp => cp.checkpoint_type === 'delivery_completed')
+                                            && !parcel.checkpoints.some(cp => cp.checkpoint_type === 'buyer_confirmed' || cp.checkpoint_type === 'buyer_completed')
+                                            ? 'Order completed after verified delivery'
+                                            : (statusLabels[parcel.status] ?? 'Status recorded')}
                                     </h2>
                                     {delivered && parcel.delivered_at
                                         ? <p className="mt-1 text-sm text-ink-700">Delivered {formatDate(parcel.delivered_at)}</p>

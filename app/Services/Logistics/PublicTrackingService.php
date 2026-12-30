@@ -77,7 +77,6 @@ class PublicTrackingService
         return [
             'tracking_number' => $delivery->tracking_number,
             'status' => $status,
-            'status_label' => OrderTrackingService::label($delivery->order, $delivery),
             'order_status' => $status,
             'delivery_recipient_name' => $this->maskName($name),
             'delivery_phone' => $this->maskPhone($phone),
