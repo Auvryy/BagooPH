@@ -41,7 +41,7 @@ export default function WalletPayment({ payment, canUsePortal = false }: { payme
     const paid = payment.status === 'paid' && !!payment.payment_reference;
     return <BuyerOrderAccessLayout canUsePortal={canUsePortal}>
         <Head title="Wallet payment — BagooPH" />
-        <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
+        <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
             <Link href={route('buyer.orders.show', payment.order_id)} className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#C20836]"><ArrowLeft className="h-4 w-4" />Back to order</Link>
             <section className="space-y-5 rounded-2xl border border-slate-300 bg-white p-5 sm:p-7">
                 <header className="flex items-start gap-3"><Wallet className="mt-0.5 h-5 w-5 shrink-0 text-[#E00D42]" /><div><h1 className="text-xl font-bold text-slate-900">{paid ? 'Wallet payment recorded' : 'Pay with Bagoo Wallet'}</h1><p className="mt-1 break-all text-xs text-slate-600">Order {payment.order_number}</p></div></header>
@@ -52,13 +52,13 @@ export default function WalletPayment({ payment, canUsePortal = false }: { payme
                 <FinancialReviewLinks value={payment.shipment_finances} fallbackUrl={payment.shipment_financial_url} />
                 {paid ? <div role="status" className="space-y-2 text-sm text-slate-700"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4 text-emerald-700" />Your saved payment is confirmed.</p><p className="break-all text-xs">Reference: {payment.payment_reference}</p><p className="text-xs">Paid {trackingDate(payment.paid_at)}. Reopening this page does not deduct more credits.</p></div> : <>
                     <p className="text-xs text-slate-600">Payment deadline: {trackingDate(payment.expires_at)} · Philippine time</p>
-                    {!canPay && <p role="status" className="text-sm font-semibold text-amber-900">{payment.status === 'pending' ? (now >= Date.parse(payment.expires_at) ? 'The payment deadline has passed. This order cannot accept payment.' : 'Payment is unavailable for this account or saved balance. Review your account or contact support.') : `This payment is ${payment.status}. No further credits will be deducted.`}</p>}
+                    {!canPay && <p role="status" className="text-sm font-semibold text-amber-900">{payment.status === 'pending' ? (now >= Date.parse(payment.expires_at) ? 'The payment deadline has passed. This order cannot accept payment.' : 'Payment is unavailable for this account or saved balance. Review your account or contact support.') : `This payment is ${payment.status.replaceAll('_', ' ')}. No further credits will be deducted.`}</p>}
                     {payment.last_attempt && !['paid', 'cancelled_attempt'].includes(payment.last_attempt.outcome) && <p role="status" className="text-sm text-amber-900">{payment.last_attempt.message}</p>}
                     {Object.values(errors).map((error, index) => <p key={index} role="alert" className="text-xs text-rose-700">{error}</p>)}
                     {canPay && <form onSubmit={submit} className="space-y-4"><label className="flex items-start gap-2 text-xs leading-6 text-slate-700"><input type="checkbox" checked={form.data.payment_confirmed} disabled={form.processing} onChange={event => { form.setData('payment_confirmed', event.target.checked); form.clearErrors('payment_confirmed'); }} className="mt-1 rounded border-slate-300 text-[#E00D42] focus:ring-[#E00D42]" />I confirm paying {walletMoney(payment.amount_cents)} from my Bagoo Wallet for this order.</label><div className="flex flex-wrap gap-3"><button type="submit" disabled={form.processing} className="rounded-lg bg-[#E00D42] px-5 py-3 text-xs font-bold text-white hover:bg-[#C20836] disabled:opacity-50">{form.processing ? 'Saving payment…' : payment.last_attempt?.outcome === 'failed' ? 'Pay again' : 'Confirm payment'}</button><button type="button" disabled={form.processing} onClick={() => send('cancel')} className="rounded-lg border border-slate-300 px-4 py-3 text-xs font-semibold text-slate-700 disabled:opacity-50">Cancel payment</button></div></form>}
                     <Link href={route('buyer.profile', { tab: 'wallet' })} className="inline-block text-xs font-semibold text-[#C20836] underline underline-offset-2">View wallet or request credits</Link>
                 </>}
             </section>
-        </main>
+        </div>
     </BuyerOrderAccessLayout>;
 }

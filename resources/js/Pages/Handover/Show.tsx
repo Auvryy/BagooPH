@@ -113,7 +113,7 @@ export default function Show({ issue, isOnline }: { issue: IssueDetail; isOnline
                                         required
                                         value={decision}
                                         onChange={event => setDecision(event.target.value)}
-                                        className={fieldClass}
+                                        className={`${fieldClass} pr-9`}
                                         aria-describedby="review-decision-error"
                                     >
                                         <option value="">Choose a decision</option>
@@ -178,7 +178,7 @@ export default function Show({ issue, isOnline }: { issue: IssueDetail; isOnline
                                         </time>
                                     </div>
                                     <p className="mt-1.5 text-xs text-zinc-500">
-                                        {event.actor_name} · {event.actor_role}
+                                        {event.actor_name} · <span className="capitalize">{event.actor_role}</span>
                                     </p>
                                     <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700">{event.notes}</p>
                                     <p className="mt-2 text-xs text-zinc-500">

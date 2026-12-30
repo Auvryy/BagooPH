@@ -58,11 +58,18 @@ export default function ShowReturn({ returnCase: item }: { returnCase: ReturnCas
                     <div className="min-w-0">
                         {auth.user?.role === 'logistics' ? (
                             <HubPageHeader title="Return parcel" icon={PackageCheck} description={`Purchase ${item.order.order_number} · ${item.reference}`} />
-                        ) : (
+                        ) : auth.user?.role === 'buyer' ? (
                             <>
                                 <h1 className="inline-block break-all rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 tabular-nums text-sm font-bold text-brand-500">
                                     {item.reference}
                                 </h1>
+                                <p className="mt-2 text-sm font-semibold text-ink-900">Purchase {item.order.order_number}</p>
+                            </>
+                        ) : (
+                            <>
+                                <h2 className="inline-block break-all rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 tabular-nums text-sm font-bold text-brand-500">
+                                    {item.reference}
+                                </h2>
                                 <p className="mt-2 text-sm font-semibold text-ink-900">Purchase {item.order.order_number}</p>
                             </>
                         )}
@@ -88,7 +95,7 @@ export default function ShowReturn({ returnCase: item }: { returnCase: ReturnCas
                 )}
 
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-6">
                         {item.custody && <ReturnCustodyPanel custody={item.custody} caseId={item.id} version={item.version} />}
                         {item.money && <ReturnMoneyPanel value={item.money} caseId={item.id} version={item.version} />}
                         {item.fault_review && <section className="rounded-xl border border-rose-200 bg-rose-50/50 p-5">
@@ -171,7 +178,7 @@ export default function ShowReturn({ returnCase: item }: { returnCase: ReturnCas
                         </section>
                     </div>
 
-                    <aside className="space-y-5">
+                    <aside className="min-w-0 space-y-5">
                         {/* What Happens Next */}
                         <section className="rounded-xl border border-zinc-200/90 bg-white shadow-xs overflow-hidden">
                             <header className="border-b border-zinc-100 bg-zinc-50/40 px-5 py-3.5">
@@ -240,7 +247,7 @@ export default function ShowReturn({ returnCase: item }: { returnCase: ReturnCas
                                             disabled={form.processing || refreshing}
                                             value={form.data.action}
                                             onChange={event => form.setData({ ...form.data, action: event.target.value, fault: '', fault_evidence: '' })}
-                                            className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-brand-500 focus:ring-brand-500"
+                                            className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white pl-3 pr-8 py-2 text-sm text-ink-900 focus:border-brand-500 focus:ring-brand-500"
                                         >
                                             <option value="">Choose an action</option>
                                             {item.actions.map(action => (
@@ -250,7 +257,7 @@ export default function ShowReturn({ returnCase: item }: { returnCase: ReturnCas
                                     </label>
                                     {['approve', 'review-fault'].includes(form.data.action) && <div className="space-y-3 rounded-lg border border-rose-200 bg-rose-50/60 p-3">
                                         <label className="block text-xs font-bold text-slate-800">Fault finding
-                                            <select value={form.data.fault} onChange={event => form.setData('fault', event.target.value)} required={form.data.action === 'review-fault' || item.refund_policy_version === 2} disabled={form.processing || refreshing} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+                                            <select value={form.data.fault} onChange={event => form.setData('fault', event.target.value)} required={form.data.action === 'review-fault' || item.refund_policy_version === 2} disabled={form.processing || refreshing} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white pl-3 pr-8 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
                                                 <option value="">Choose the evidenced fault</option>
                                                 <option value="seller">Seller / item fault</option>
                                                 {auth.user?.role === 'admin' && <option value="courier">Courier-company fault</option>}
@@ -271,7 +278,7 @@ export default function ShowReturn({ returnCase: item }: { returnCase: ReturnCas
                                             disabled={form.processing || refreshing}
                                             value={form.data.reason}
                                             onChange={event => form.setData('reason', event.target.value)}
-                                            className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-brand-500 focus:ring-brand-500"
+                                            className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white pl-3 pr-8 py-2 text-sm text-ink-900 focus:border-brand-500 focus:ring-brand-500"
                                         />
                                         <span className="mt-1 block text-xs font-normal text-zinc-500">
                                             10–{reasonLimit.toLocaleString()} characters. Explain the actual decision.

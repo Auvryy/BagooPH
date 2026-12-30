@@ -83,7 +83,9 @@ export default function LossReview({ order, source, basis, preview = null, block
     const form = useForm<ReviewForm>(initial());
     const pending = useRef(false);
     const fileInput = useRef<HTMLInputElement>(null);
-    const actorId = (usePage<PageProps>().props as Partial<PageProps>).auth?.user?.id ?? null;
+    const actor = (usePage<PageProps>().props as Partial<PageProps>).auth?.user;
+    const actorId = actor?.id ?? null;
+    const Heading = actor?.role === 'buyer' ? 'h1' : 'h2';
     const sourceScope = `${actorId ?? ''}:${source?.observation_id ?? ''}`;
     const previousSource = useRef({ scope: sourceScope, actorId, requestToken });
     const [failure, setFailure] = useState('');
@@ -158,10 +160,10 @@ export default function LossReview({ order, source, basis, preview = null, block
 
     return <ReturnLayout title="Shipment finances" subtitle={order.order_number}>
         <Head title="Parcel loss review" />
-        <main className="mx-auto max-w-4xl space-y-6 py-4">
+        <div className="mx-auto max-w-4xl space-y-6 py-4">
             <Link href="/return-liabilities?view=losses" className={secondary}><ArrowLeft className="h-4 w-4" />Parcel losses</Link>
             <header className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3"><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ClipboardCheck className="h-6 w-6 text-[#E00D42]" />Review parcel loss</h1>
+                <div className="flex flex-wrap items-center gap-3"><Heading className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ClipboardCheck className="h-6 w-6 text-[#E00D42]" />Review parcel loss</Heading>
                     {source && <span className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C20836]">{source.scope === 'buyer_return' ? 'Buyer return parcel' : 'Undelivered parcel'}</span>}</div>
                 <p className="text-sm text-slate-600">{order.order_number} · Review the original loss and separate compensation. Approval moves no money.</p>
             </header>
@@ -225,6 +227,6 @@ export default function LossReview({ order, source, basis, preview = null, block
                     <button type="submit" disabled={busy || !matches || !validAmounts} className="w-full rounded-lg bg-[#E00D42] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#C20836] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{phase === 'approve' ? 'Saving reviewed loss…' : 'Approve reviewed loss'}</button>
                 </footer>
             </form>}
-        </main>
+        </div>
     </ReturnLayout>;
 }

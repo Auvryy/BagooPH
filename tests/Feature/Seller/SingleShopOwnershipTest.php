@@ -111,7 +111,7 @@ class SingleShopOwnershipTest extends TestCase
     {
         $seller = User::factory()->seller()->create();
         $this->actingAs($seller)->get('/seller/shops')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('shop', null)->where('auth.user.shop', null)->missing('shops'));
+            ->component('Seller/Shops')->where('shop', null)->where('auth.user.shop', null)->missing('shops'));
         $this->assertDatabaseCount('shops', 0);
     }
 }

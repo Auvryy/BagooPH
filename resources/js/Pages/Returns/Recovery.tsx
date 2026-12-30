@@ -14,6 +14,7 @@ interface Recovery {
     history: Array<{ reference: string; event_type: string; actor_role: string; reason: string; created_at: string }>;
 }
 const labels: Record<string, string> = { authorize: 'Authorize recovery route', withdraw: 'Withdraw observation', intake: 'Receive actual parcel' };
+const sentence = (value: string) => value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 const date = (value: string) => new Date(value).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
 
 export default function RecoveryPage({ recovery }: { recovery: Recovery }) {
@@ -58,13 +59,13 @@ export default function RecoveryPage({ recovery }: { recovery: Recovery }) {
                 {description}
             </HubNextStep>
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-                <div className="space-y-5"><HubPanel title={recovery.state === 'observed' ? 'Proposed path' : 'Recovery path'} icon={<MapPin className="h-4 w-4" />}>
-                    <div className="mb-5 flex flex-wrap items-center gap-2"><HubBadge tone={recovery.state === 'completed' ? 'success' : 'warning'}>{recovery.state.replaceAll('_', ' ')}</HubBadge><span className="break-all text-xs font-semibold text-slate-600">{recovery.barcode}</span></div>
+                <div className="min-w-0 space-y-5"><HubPanel title={recovery.state === 'observed' ? 'Proposed path' : 'Recovery path'} icon={<MapPin className="h-4 w-4" />}>
+                    <div className="mb-5 flex flex-wrap items-center gap-2"><HubBadge tone={recovery.state === 'completed' ? 'success' : 'warning'}>{sentence(recovery.state)}</HubBadge><span className="break-all text-xs font-semibold text-slate-600">{recovery.barcode}</span></div>
                     <HubRoute stops={recovery.hubs} currentHubId={recovery.currentHubId} label={recovery.state === 'observed' ? 'Proposed recovery route' : 'Recovery route'} />
                     {recovery.authorization_reason && <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50/50 p-3 text-sm leading-6 text-slate-700">{recovery.authorization_reason}</p>}
                     {recovery.originalManifestUrl && <Link className={`${hubButton} mt-5`} href={recovery.originalManifestUrl}>Open original return manifest</Link>}
                 </HubPanel>
-                <HubPanel title="Retained recovery history"><ol className="space-y-4">{recovery.history.map(item => <li key={item.reference} className="border-l-2 border-rose-200 pl-4"><p className="text-sm font-bold text-slate-800">{item.event_type.replaceAll('_', ' ')}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.reason}</p><p className="mt-1 text-xs text-slate-500">{item.actor_role} · {date(item.created_at)}</p></li>)}</ol></HubPanel></div>
+                <HubPanel title="Retained recovery history"><ol className="space-y-4">{recovery.history.map(item => <li key={item.reference} className="border-l-2 border-rose-200 pl-4"><p className="text-sm font-bold text-slate-800">{sentence(item.event_type)}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.reason}</p><p className="mt-1 text-xs text-slate-500"><span className="capitalize">{item.actor_role}</span> · {date(item.created_at)}</p></li>)}</ol></HubPanel></div>
                 {recovery.actions.length > 0 && <HubPanel title="Record the next step" description="Only the actions available to your account are shown.">
                     <form onSubmit={submit} className="space-y-4" aria-busy={form.processing || undefined}>
                         <fieldset disabled={form.processing} className="space-y-2"><legend className="mb-2 text-xs font-semibold text-slate-700">Action</legend>{recovery.actions.map(action => <label key={action} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm font-semibold ${selected === action ? 'border-rose-300 bg-rose-50 text-brand-700' : 'border-slate-300 text-slate-700'}`}><input type="radio" name="return-recovery-action" required checked={selected === action} onChange={() => form.setData('action', action)} className="mt-0.5 border-slate-300 text-brand-500 focus:ring-brand-500" />{labels[action]}</label>)}</fieldset>

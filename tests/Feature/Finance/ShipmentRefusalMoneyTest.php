@@ -443,11 +443,12 @@ class ShipmentRefusalMoneyTest extends TestCase
         $url = '/shipment-finances/'.$plan->id;
         $this->get($root.'/review')->assertRedirect($url);
         $this->get($url.'/proof')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        $this->getJson($url, $this->financialHeaders())->assertOk()->assertJsonPath('props.financialPlan.actions.0', 'execute-wallet-refusal');
+        $this->getJson($url, $this->financialHeaders())->assertOk()->assertJsonPath('component', 'Finance/ShipmentOutcome')->assertJsonPath('props.financialPlan.actions.0', 'execute-wallet-refusal');
         $this->postJson($url.'/actions', ['action' => 'execute-wallet-refusal', ...$this->execution($plan), 'proof' => 'guessed-existing-receipt.png'])
             ->assertUnprocessable()->assertJsonValidationErrors('proof');
         $this->postJson($url.'/actions', ['action' => 'execute-wallet-refusal', ...$this->execution($plan)])->assertOk()->assertJsonPath('event.amount_cents', 0);
         $buyer = $this->actingAs($order->buyer)->getJson($url, $this->financialHeaders())->assertOk()
+            ->assertJsonPath('component', 'Finance/ShipmentOutcome')
             ->assertJsonPath('props.financialPlan.status', 'shipping_due')->assertJsonPath('props.financialPlan.actions.0', 'pay-wallet-shipping')
             ->assertJsonPath('props.financialPlan.review_proof_url', null)->json('props.financialPlan');
         $this->assertSame(['id', 'order_number'], array_keys($buyer['order']));

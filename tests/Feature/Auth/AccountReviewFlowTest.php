@@ -342,6 +342,12 @@ class AccountReviewFlowTest extends TestCase
             $this->actingAs($owner)->getJson($path)->assertForbidden();
             $this->actingAs($admin)->get($path)->assertOk();
         }
+        $this->actingAs($owner)->getJson('/admin/account-reviews/'.$item->id)->assertForbidden();
+        $this->actingAs($admin)->get('/admin/account-reviews/'.$item->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/AccountReview')
+            ->where('review.request.id', $item->id)
+            ->where('review.owner.id', $owner->id)
+            ->where('endpoint', '/admin/account-reviews/'.$item->id.'/decision'));
         $this->actingAs($admin)->get('/admin/account-reviews/'.str_repeat('9', 60))->assertNotFound();
         $this->postJson('/admin/account-reviews/'.str_repeat('9', 60).'/decision', $data)->assertNotFound();
         $admin->update(['status' => 'suspended']);

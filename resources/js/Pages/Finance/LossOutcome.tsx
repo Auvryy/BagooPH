@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, FileCheck2, FileText, ShieldCheck } from 'lucide-react';
 import ReturnLayout from '@/Components/Returns/ReturnLayout';
+import type { PageProps } from '@/types';
 import { financeMoney } from '@/utils/finance';
 import { lossStatuses } from '@/Components/Finance/lossStatuses';
 import LossControls, { LossControlState } from '@/Components/Finance/LossControls';
@@ -62,12 +63,14 @@ const eventLabels: Record<string, string> = {
 };
 
 export default function LossOutcome({ loss }: LossOutcomeProps) {
+    const { auth } = usePage<PageProps>().props;
+    const Heading = auth.user?.role === 'buyer' ? 'h1' : 'h2';
     return <ReturnLayout title="Shipment finances" subtitle={loss.order.order_number}>
         <Head title="Parcel loss outcome" />
-        <main className="mx-auto max-w-4xl space-y-6 py-4">
+        <div className="mx-auto max-w-4xl space-y-6 py-4">
             <Link href="/return-liabilities?view=losses" className={secondary}><ArrowLeft className="h-4 w-4" />Parcel losses</Link>
             <header className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3"><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ShieldCheck className="h-6 w-6 text-[#E00D42]" />Parcel loss outcome</h1>
+                <div className="flex flex-wrap items-center gap-3"><Heading className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ShieldCheck className="h-6 w-6 text-[#E00D42]" />Parcel loss outcome</Heading>
                     <span className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C20836]">{lossStatuses[loss.status]}</span></div>
                 <p className="text-sm text-slate-600">{loss.order.order_number} · {loss.company_name} · {loss.mode === 'wallet' ? 'Virtual Wallet' : 'Cash on Delivery'}</p>
                 <p className="break-all text-xs text-slate-500">Review {loss.reference}</p>
@@ -93,6 +96,6 @@ export default function LossOutcome({ loss }: LossOutcomeProps) {
                     {event.proof_url && <a href={event.proof_url} className={secondary}><FileText className="h-4 w-4" />Private transfer evidence</a>}
                 </li>)}</ol>
             </section>
-        </main>
+        </div>
     </ReturnLayout>;
 }

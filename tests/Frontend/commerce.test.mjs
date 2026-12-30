@@ -520,7 +520,7 @@ test('inventory distinguishes filtered empty results and marks six units as heal
         ...base, filters: {}, products: paginated([{ ...product, stock: 6, status: 'active', description: '' }]),
     }, 'seller');
     // Six units is healthy: plain stock count, no low-stock or sold-out warning.
-    assert.match(populated, /aria-label="Update available stock for [^"]+" class="[^"]*text-ink-900[^"]*">6</);
+    assert.match(populated, /aria-label="Update available stock for [^"]+"[^>]*class="[^"]*text-ink-900[^"]*"[^>]*>6(?:<svg|\s*<\/button>)/);
     assert.doesNotMatch(populated, /Low stock|Sold out/);
 });
 

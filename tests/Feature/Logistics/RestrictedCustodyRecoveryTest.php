@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Feature\E2E\Support\CreatesE2EOrders;
@@ -230,5 +231,23 @@ class RestrictedCustodyRecoveryTest extends TestCase
             ['source_token' => str_repeat('0', 64), 'request_token' => (string) Str::uuid(), 'reason' => 'This claim has no physical handover evidence.'])->assertConflict();
         $this->assertSame($before, $this->snapshot($parcel));
         $this->assertDatabaseCount('custody_recovery_grants', 0);
+    }
+
+    public function test_review_page_renders_custody_recovery_proposal_for_authorized_managers_only(): void
+    {
+        [$parcel, $rider, $work] = $this->restricted('out_for_delivery');
+        $owner = LogisticsCompany::findOrFail($parcel->logistics_company_id)->user;
+        $this->actingAs($rider)->getJson('http://localhost/custody-recovery/work/'.$work->id)->assertForbidden();
+        $this->actingAs($owner)->get('http://localhost/custody-recovery/work/'.$work->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('CustodyRecovery/Review')
+            ->where('workId', $work->id)
+            ->where('parcel.tracking_number', $parcel->tracking_number)
+            ->where('parcel.order_number', $parcel->order->order_number)
+            ->where('holderName', $rider->name)
+            ->where('latestGrant', null)
+            ->has('proposal.source_token')
+            ->has('receivingHub.name')
+            ->has('receivingHub.address')
+            ->has('requestToken'));
     }
 }

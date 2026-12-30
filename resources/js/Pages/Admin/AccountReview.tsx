@@ -24,8 +24,10 @@ function DecisionForm({ review, endpoint }: { review: Review; endpoint: string }
         <p className="text-xs text-slate-500">The owner will receive this response in Account status and by email.</p>
         <textarea id="review-reason" value={form.data.reason} onChange={event => form.setData('reason', event.target.value)} minLength={5} maxLength={1000} required rows={4} className="w-full rounded-lg border border-slate-300 text-sm focus:border-[#E00D42] focus:ring-[#E00D42]" />
         {Object.entries(form.errors).map(([key, error]) => <InputError key={key} message={error} role="alert" />)}
-        <button type="submit" disabled={form.processing || form.data.reason.trim().length < 5} className="rounded-lg bg-[#E00D42] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{form.processing ? 'Saving response...' : 'Save response'}</button>
-        <button type="button" onClick={() => router.reload({ only: ['review'] })} className="ml-3 text-sm font-semibold underline underline-offset-2">Reload current status</button>
+        <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={form.processing || form.data.reason.trim().length < 5} className="rounded-lg bg-[#E00D42] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{form.processing ? 'Saving response...' : 'Save response'}</button>
+            <button type="button" onClick={() => router.reload({ only: ['review'] })} className="text-sm font-semibold underline underline-offset-2">Reload current status</button>
+        </div>
     </form>;
 }
 
@@ -34,7 +36,7 @@ export default function AccountReview({ review, endpoint }: { review: Review; en
         <Head title="Account review — BagooPH" />
         <div className="space-y-5">
             <section className="space-y-3 rounded-xl border border-slate-300 bg-white p-5">
-                <h2 className="text-lg font-semibold">{review.owner.name}</h2><p className="break-all text-sm text-slate-600">{review.owner.email} · {review.owner.role === 'courier' ? 'Rider' : review.owner.role}</p>
+                <h2 className="text-lg font-semibold">{review.owner.name}</h2><p className="break-all text-sm text-slate-600">{review.owner.email} · <span className="capitalize">{review.owner.role === 'courier' ? 'Rider' : review.owner.role}</span></p>
                 <p className="text-sm font-semibold">{reviewStatusLabels[review.request.status]}</p>
                 <p className="text-sm leading-relaxed text-slate-700">Current feedback: {review.source_reason}</p>
                 <div className="border-t border-slate-300 pt-3"><h3 className="text-sm font-semibold">Owner explanation</h3><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{review.request.message}</p></div>
