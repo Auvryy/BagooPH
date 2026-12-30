@@ -107,7 +107,7 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                                 </button>
                             ))}
                         </div>
-                        <select aria-label="Filter by account status" value={filters.status || ''} disabled={pending} onChange={e => load({ status: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white px-2.5 text-xs font-medium text-ink-800">
+                        <select aria-label="Filter by account status" value={filters.status || ''} disabled={pending} onChange={e => load({ status: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white pl-2.5 pr-8 text-xs font-medium text-ink-800">
                             <option value="">All statuses</option>
                             <option value="active">Active</option>
                             <option value="suspended">Suspended</option>
@@ -115,14 +115,14 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                             <option value="pending_approval">Pending</option>
                             <option value="closed">Closed</option>
                         </select>
-                        <select aria-label="Filter by KYC status" value={filters.kyc_status || ''} disabled={pending} onChange={e => load({ kyc_status: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white px-2.5 text-xs font-medium text-ink-800">
+                        <select aria-label="Filter by KYC status" value={filters.kyc_status || ''} disabled={pending} onChange={e => load({ kyc_status: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white pl-2.5 pr-8 text-xs font-medium text-ink-800">
                             <option value="">All KYC</option>
                             <option value="approved">Approved</option>
                             <option value="pending_approval">Pending KYC</option>
                             <option value="rejected">Rejected</option>
                             <option value="none">Not started</option>
                         </select>
-                        <select aria-label="Sort users" value={filters.sort || 'newest'} disabled={pending} onChange={e => load({ sort: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white px-2.5 text-xs font-medium text-ink-800">
+                        <select aria-label="Sort users" value={filters.sort || 'newest'} disabled={pending} onChange={e => load({ sort: e.target.value })} className="h-9 rounded-control border border-line-300 bg-white pl-2.5 pr-8 text-xs font-medium text-ink-800">
                             <option value="newest">Newest first</option>
                             <option value="name_asc">Name A–Z</option>
                             <option value="name_desc">Name Z–A</option>
@@ -141,7 +141,7 @@ export default function AdminUsers({ users, filters, activityBaseUrl }: Props) {
                                     <th scope="col" className="px-4 py-3">Role</th>
                                     <th scope="col" className="px-4 py-3">Contact</th>
                                     <th scope="col" className="px-4 py-3">Status</th>
-                                    <th scope="col" className="px-4 py-3 text-right"><span className="sr-only">Actions</span></th>
+                                    <th scope="col" className="relative px-4 py-3 text-right"><span className="sr-only">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-line-200">

@@ -35,7 +35,7 @@ export default function AdminVouchers({ campaigns, stats, filters = {} }: { camp
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
                     <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search voucher name or code" className="w-full rounded-control border border-line-300 bg-white py-2 pl-9 pr-3 text-sm" />
                 </div>
-                <select aria-label="Filter by status" value={status} onChange={e => { setStatus(e.target.value); applyFilters({ status: e.target.value }); }} className="rounded-control border border-line-300 bg-white px-3 py-2 text-sm">
+                <select aria-label="Filter by status" value={status} onChange={e => { setStatus(e.target.value); applyFilters({ status: e.target.value }); }} className="rounded-control border border-line-300 bg-white pl-3 pr-8 py-2 text-sm">
                     <option value="all">All statuses</option>
                     <option value="active">Active</option>
                     <option value="scheduled">Scheduled</option>
@@ -45,7 +45,7 @@ export default function AdminVouchers({ campaigns, stats, filters = {} }: { camp
                     <option value="expired">Expired</option>
                     <option value="archived">Archived</option>
                 </select>
-                <select aria-label="Filter by issuer" value={issuer} onChange={e => { setIssuer(e.target.value); applyFilters({ issuer: e.target.value }); }} className="rounded-control border border-line-300 bg-white px-3 py-2 text-sm">
+                <select aria-label="Filter by issuer" value={issuer} onChange={e => { setIssuer(e.target.value); applyFilters({ issuer: e.target.value }); }} className="rounded-control border border-line-300 bg-white pl-3 pr-8 py-2 text-sm">
                     <option value="all">All issuers</option>
                     <option value="platform">Platform (Bagoo)</option>
                     <option value="shop">Shop vouchers</option>
