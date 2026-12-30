@@ -182,7 +182,7 @@ class DeliveryAttemptRecoveryTest extends TestCase
     public static function rejectedReviews(): array
     {
         return ['past date' => ['past'], 'impossible date' => ['invalid'], 'stale attempt' => ['stale'],
-            'handler approval' => ['handler'], 'foreign manager' => ['foreign'], 'buyer approval' => ['buyer']];
+            'handler approval on attempt 2' => ['handler'], 'foreign manager' => ['foreign'], 'buyer approval' => ['buyer']];
     }
 
     #[DataProvider('rejectedReviews')]
@@ -192,12 +192,30 @@ class DeliveryAttemptRecoveryTest extends TestCase
         $this->reportFlowFailure($delivery);
         $this->receiveFailureFlow($delivery);
         $hub = LogisticsHub::findOrFail($delivery->destination_bayan_hub_id);
-        $actor = match ($case) {
-            'handler' => $this->flowHandler($hub), 'foreign' => $this->createApprovedUser('logistics'),
-            'buyer' => $delivery->order->buyer, default => $hub->company->user,
-        };
+        if ($case === 'handler') {
+            $handler = $this->flowHandler($hub);
+            // Attempt 2 (after attempt 1) may be approved by the destination Bayan Hub operator.
+            $firstRetry = ['retry_at' => now('Asia/Manila')->addMinutes(5)->format('Y-m-d\TH:i'), 'notes' => 'Destination hub approved Attempt 2.',
+                'request_token' => (string) Str::uuid(), 'attempt_reference' => DeliveryAttempt::sole()->reference];
+            $this->actingAs($handler)->post('/hub/delivery-recovery/'.$delivery->id.'/retry', $firstRetry)->assertSessionHasNoErrors()->assertSessionHas('success');
+            $this->travel(6)->minutes();
+            $this->scan($delivery, $handler, $hub, 'RELEASE_APPROVED_RETRY', '/hub');
+            $rider = User::findOrFail(DeliveryAttempt::sole()->rider_id);
+            $this->actingAs($handler)->postJson('/hub/sort', ['delivery_id' => $delivery->id, 'barangay' => $delivery->order->destination_barangay])->assertOk();
+            $this->postJson('/hub/deliveries/'.$delivery->id.'/assign-rider', ['rider_id' => $rider->id])->assertOk();
+            $this->actingAs($rider)->patch('/courier/deliveries/'.$delivery->id.'/status', ['status' => 'out_for_delivery', 'barcode' => $delivery->tracking_number])->assertSessionHas('success');
+            $this->actingAs($rider)->patch('/courier/deliveries/'.$delivery->id.'/status', $this->failure($delivery))->assertSessionHasNoErrors()->assertSessionHas('success');
+            $this->scan($delivery, $handler, $hub, 'RECEIVE_FAILED_DELIVERY', '/hub');
+            $actor = $handler;
+        } else {
+            $actor = match ($case) {
+                'foreign' => $this->createApprovedUser('logistics'),
+                'buyer' => $delivery->order->buyer, default => $hub->company->user,
+            };
+        }
+        $latestAttempt = DeliveryAttempt::where('delivery_id', $delivery->id)->latest('attempt_number')->firstOrFail();
         $input = ['retry_at' => now('Asia/Manila')->addDay()->format('Y-m-d\TH:i'), 'notes' => 'Reviewed availability at the saved address.',
-            'request_token' => (string) Str::uuid(), 'attempt_reference' => DeliveryAttempt::sole()->reference];
+            'request_token' => (string) Str::uuid(), 'attempt_reference' => $latestAttempt->reference];
         if ($case === 'past') {
             $input['retry_at'] = now('Asia/Manila')->subMinute()->format('Y-m-d\TH:i');
         } elseif ($case === 'invalid') {

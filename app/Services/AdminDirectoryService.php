@@ -55,13 +55,13 @@ class AdminDirectoryService
                 // The directory needs no shop, identity evidence or full account payload.
                 return $this->paginate($query, $filters, $path, ['id', 'name', 'email', 'role', 'phone', 'city', 'status', 'kyc_status']);
             },
-            'filters' => [
+            'filters' => array_filter([
                 'search' => $filters['search'] ?? '',
                 'role' => $filters['role'] ?? '',
                 'status' => $filters['status'] ?? '',
                 'kyc_status' => $filters['kyc_status'] ?? '',
-                'sort' => $filters['sort'] ?? 'newest',
-            ],
+                'sort' => ($filters['sort'] ?? 'newest') !== 'newest' ? $filters['sort'] : '',
+            ], static fn (string $value): bool => $value !== ''),
             'activityBaseUrl' => $path,
         ];
     }
