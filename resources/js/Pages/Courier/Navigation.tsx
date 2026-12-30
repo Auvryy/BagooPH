@@ -424,7 +424,7 @@ export default function CourierNavigation({
                 className={`relative flex flex-col bg-[#F5F5F7] ${
                     isFullscreen
                         ? 'fixed inset-0 z-[99999] h-screen w-screen overflow-hidden'
-                        : 'h-[calc(100dvh-11rem)] min-h-[420px] xl:h-[calc(100dvh-140px)] w-full rounded-2xl border border-slate-200 overflow-hidden shadow-xs'
+                        : 'h-[calc(100dvh-12rem)] min-h-[420px] xl:h-[calc(100dvh-140px)] w-full rounded-2xl border border-slate-200 overflow-hidden shadow-xs'
                 }`}
             >
                 {/* Minimal Slim Floating Top Bar (Clean & Non-Intrusive) */}

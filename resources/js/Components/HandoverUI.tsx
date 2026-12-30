@@ -5,6 +5,7 @@ import DashboardLayout from '@/Layouts/DashboardLayout';
 import CourierLayout from '@/Layouts/CourierLayout';
 import { CourierFieldError, courierButton, courierInput, courierPrimary } from '@/Components/CourierUI';
 import { PageProps } from '@/types';
+import { type CourierScope } from '@/utils/courier';
 
 export { CourierFieldError as IssueError };
 export const issueButton = `${courierButton} !border-slate-300`;
@@ -57,10 +58,10 @@ export const issueEvent = { reported: 'Report submitted', confirmed: 'Concern co
 export const issueDate = (date: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(date));
 const stage = (value: string) => value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 
-export function IssueFrame({ children, title, isOnline = false }: PropsWithChildren<{ title: string; isOnline?: boolean }>) {
+export function IssueFrame({ children, title, isOnline = false, scope }: PropsWithChildren<{ title: string; isOnline?: boolean; scope?: CourierScope }>) {
     const { auth } = usePage<PageProps>().props;
     const content = <><Head title={title} />{children}</>;
-    if (auth.user?.role === 'courier') return <CourierLayout title={title} isOnline={isOnline} pageLabel="Handover issues">{content}</CourierLayout>;
+    if (auth.user?.role === 'courier') return <CourierLayout title={title} isOnline={isOnline} scope={scope} pageLabel="Handover issues">{content}</CourierLayout>;
     return <DashboardLayout title={title}>{content}</DashboardLayout>;
 }
 

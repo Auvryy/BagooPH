@@ -5,15 +5,16 @@ import { PageProps } from '@/types';
 import UploadHint from '@/Components/UploadHint';
 import { IssueFrame, IssueBadge, IssueNotice, IssueError, issueButton, issueKind, issueDate, type IssueSummary } from '@/Components/HandoverUI';
 import { AuthRequestError, AuthRequestScope, authRequest } from '@/utils/authRequests';
+import { type CourierScope } from '@/utils/courier';
 
 interface Props {
     issues: { data: IssueSummary[]; current_page: number; last_page: number; total: number; prev_page_url: string | null; next_page_url: string | null };
-    status: 'open' | 'recovered' | 'dismissed' | 'all'; canReport: boolean; isOnline: boolean;
+    status: 'open' | 'recovered' | 'dismissed' | 'all'; canReport: boolean; isOnline: boolean; scope?: CourierScope | null;
 }
 
 const fieldClass = 'mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm text-ink-900 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15 transition-colors';
 
-export default function Index({ issues, status, canReport, isOnline }: Props) {
+export default function Index({ issues, status, canReport, isOnline, scope: courierScope }: Props) {
     const { auth } = usePage<PageProps>().props;
     const [showForm, setShowForm] = useState(false);
     const [barcode, setBarcode] = useState('');
@@ -54,7 +55,7 @@ export default function Index({ issues, status, canReport, isOnline }: Props) {
     }
 
     return (
-        <IssueFrame title="Handover issues" isOnline={isOnline}>
+        <IssueFrame title="Handover issues" isOnline={isOnline} scope={courierScope ?? undefined}>
             <div className="space-y-6">
                 <IssueNotice />
 

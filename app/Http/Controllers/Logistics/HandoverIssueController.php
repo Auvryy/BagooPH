@@ -73,9 +73,12 @@ class HandoverIssueController extends Controller
 
         $this->encryptSensitiveHistory($request);
 
+        $actor = $request->user();
+
         return Inertia::render('Handover/Show', ['issue' => [...$this->summary($issue), 'version' => $issue->version,
             'reported_holder' => $issue->reported_holder, 'reported_location' => $issue->reported_location, 'notes' => $issue->notes,
             'original' => $issue->source_snapshot, 'current' => $current, 'source_token' => $this->service->sourceToken($current),
+            'scope' => $actor->isCourier() ? $this->courierScope($actor) : null,
             'can_review' => $issue->state === 'pending_review' && $this->service->canReview($request->user(), $issue),
             'evidence_url' => '/handover-issues/'.$issue->id.'/evidence',
             'recovery' => app(HandoverRecoveryService::class)->detail($request->user(), $issue),
