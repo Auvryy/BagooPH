@@ -1007,7 +1007,7 @@ class LogisticsHubWorkstationController extends Controller
         // Pickup riders leave the parcel in PICKED_UP until the origin hub
         // operator confirms physical receipt. Show that handoff queue here so
         // the Los Baños workstation can immediately find the parcel to scan.
-        $pendingOriginIntake = Delivery::with(['order.buyer', 'order.items.product', 'assignedRider'])
+        $pendingOriginIntake = Delivery::with(['order.buyer', 'order.items.product', 'assignedRider', 'courier'])
             ->where('logistics_company_id', $activeHub->logistics_company_id)
             ->where('origin_bayan_hub_id', $activeHub->id)
             ->whereNull('current_hub_id')
@@ -1020,7 +1020,7 @@ class LogisticsHubWorkstationController extends Controller
                 'tracking_number' => $delivery->tracking_number,
                 'order_number' => $delivery->order?->order_number,
                 'buyer_name' => $delivery->order?->buyer?->name ?? 'Customer',
-                'rider_name' => $delivery->assignedRider?->name ?? 'Pickup rider',
+                'rider_name' => $delivery->courier?->name ?? $delivery->assignedRider?->name ?? 'Pickup rider',
                 'item_names' => $delivery->order?->items?->map(fn ($item) => $item->product?->name ?? 'Item')->values() ?? [],
                 'updated_at' => $delivery->updated_at->diffForHumans(),
             ])

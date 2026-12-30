@@ -5,32 +5,44 @@ interface BarcodeWedgeOptions {
     enabled?: boolean;
     maxKeyIntervalMs?: number;
     minBarcodeLength?: number;
+    primaryInputId?: string;
 }
 
 /**
  * Global Keyboard Wedge Listener for Industrial Handheld Barcode Guns
- * Captures rapid laser scanner bursts anywhere on the page without requiring input focus.
+ * Captures rapid laser scanner bursts without hijacking secondary form inputs.
  */
 export function useBarcodeWedge({
     onScan,
     enabled = true,
     maxKeyIntervalMs = 50,
     minBarcodeLength = 3,
+    primaryInputId = 'barcode-field',
 }: BarcodeWedgeOptions) {
     const bufferRef = useRef<string>('');
     const lastKeyTimeRef = useRef<number>(0);
+    const onScanRef = useRef(onScan);
+    onScanRef.current = onScan;
 
     useEffect(() => {
         if (!enabled || typeof window === 'undefined') return;
 
         const handleKeyDown = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            const isEditableField =
+                target?.tagName === 'TEXTAREA' ||
+                target?.tagName === 'SELECT' ||
+                Boolean(target?.isContentEditable) ||
+                (target?.tagName === 'INPUT' && target.id !== primaryInputId);
+
+            if (isEditableField) {
+                bufferRef.current = '';
+                return;
+            }
+
             const now = Date.now();
             const timeSinceLastKey = now - lastKeyTimeRef.current;
             lastKeyTimeRef.current = now;
-
-            // If user is actively typing in a multiline textarea, don't hijack unless it's a super-fast burst
-            const target = event.target as HTMLElement | null;
-            const isTextarea = target?.tagName === 'TEXTAREA';
 
             if (event.key === 'Enter') {
                 const buffer = bufferRef.current.trim();
@@ -38,7 +50,7 @@ export function useBarcodeWedge({
                     // Successfully decoded barcode burst from scanner gun
                     event.preventDefault();
                     event.stopPropagation();
-                    onScan(buffer);
+                    onScanRef.current(buffer);
                 }
                 bufferRef.current = '';
                 return;
@@ -51,9 +63,7 @@ export function useBarcodeWedge({
                     bufferRef.current = '';
                 }
 
-                if (!isTextarea || timeSinceLastKey < maxKeyIntervalMs) {
-                    bufferRef.current += event.key;
-                }
+                bufferRef.current += event.key;
             }
         };
 
@@ -61,5 +71,5 @@ export function useBarcodeWedge({
         return () => {
             window.removeEventListener('keydown', handleKeyDown, true);
         };
-    }, [enabled, maxKeyIntervalMs, minBarcodeLength, onScan]);
+    }, [enabled, maxKeyIntervalMs, minBarcodeLength, primaryInputId]);
 }

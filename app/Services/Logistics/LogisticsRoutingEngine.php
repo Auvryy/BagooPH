@@ -624,7 +624,14 @@ class LogisticsRoutingEngine
                     'next_status' => 'arrived_at_destination_hub', 'color' => 'amber', 'attempt_reference' => $attempt->reference];
             }
 
-            return ['action' => 'AWAIT_RETRY_REVIEW', 'prompt' => 'WAIT FOR COMPANY RETRY REVIEW OR THE APPROVED DATE',
+            if ($approval && $approval->retry_at->isFuture()) {
+                $retryAtPht = $approval->retry_at->timezone('Asia/Manila')->format('M j, Y g:i A');
+
+                return ['action' => 'AWAIT_RETRY_REVIEW', 'prompt' => "Retry approved for {$retryAtPht} PHT — wait until the approved time to release.",
+                    'next_status' => 'delivery_failed', 'color' => 'amber'];
+            }
+
+            return ['action' => 'AWAIT_RETRY_REVIEW', 'prompt' => 'Waiting for retry date approval before releasing this parcel.',
                 'next_status' => 'delivery_failed', 'color' => 'amber'];
         }
 
@@ -691,10 +698,11 @@ class LogisticsRoutingEngine
             }
 
             $binCode = $delivery->destination_bin ?? 'BIN: GENERAL-DELIVERY';
+            $cleanBinCode = preg_replace('/^BIN:\s*/i', '', $binCode);
 
             return [
                 'action' => 'AWAIT_BARANGAY_SORT',
-                'prompt' => "SORT REQUIRED: {$binCode}",
+                'prompt' => "Sort parcel to BIN: {$cleanBinCode} in Parcels & Waybills.",
                 'next_status' => OrderStateMachineService::STATUS_ARRIVED_AT_DEST_HUB,
                 'color' => 'emerald',
             ];

@@ -310,7 +310,28 @@ export default function ScanStation({
 }: ScanStationProps) {
     const page = usePage();
     const canManageHubResources = Boolean((page?.props?.auth?.user as { canManageResources?: boolean } | undefined)?.canManageResources);
-    const [activeTab, setActiveTab] = useState<'scan' | 'counter' | 'logs' | 'batch'>('scan');
+    const scanStateStorageKey = (hubId?: number | null) => `bagoo_scan_station_v1:${hubId ?? 'default'}`;
+    const readPersistedScanState = (hubId?: number | null): {
+        activeTab?: 'scan' | 'counter' | 'logs' | 'batch';
+        scanMode?: ScanOperationMode;
+        pinnedAction?: string;
+        locationBarcode?: string;
+    } => {
+        if (typeof window === 'undefined') return {};
+        try {
+            const raw = window.sessionStorage.getItem(scanStateStorageKey(hubId));
+            return raw ? JSON.parse(raw) : {};
+        } catch {
+            return {};
+        }
+    };
+    const initialPersisted = readPersistedScanState(activeHub?.id);
+
+    const [activeTab, setActiveTab] = useState<'scan' | 'counter' | 'logs' | 'batch'>(
+        initialPersisted.activeTab && ['scan', 'counter', 'logs', 'batch'].includes(initialPersisted.activeTab)
+            ? initialPersisted.activeTab
+            : 'scan',
+    );
     const [barcodeInput, setBarcodeInput] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [audioEnabled, setAudioEnabled] = useState(true);
@@ -326,6 +347,7 @@ export default function ScanStation({
     } | null>(null);
     const [masterBagResult, setMasterBagResult] = useState<MasterBagScanResult | null>(null);
     const [scanError, setScanError] = useState<string | null>(null);
+    const [lastFailedBarcode, setLastFailedBarcode] = useState<string | null>(null);
     const [recoveryUrl, setRecoveryUrl] = useState<string | null>(null);
     const [scanMessage, setScanMessage] = useState<string | null>(null);
     const [returnResult, setReturnResult] = useState<{ reference: string; barcode: string; href: string; status: string } | null>(null);
@@ -339,9 +361,17 @@ export default function ScanStation({
 
     // One scan receives the parcel: the server only applies the step this hub and worker are allowed to do,
     // and rejects wrong-company or misrouted parcels. "Check first" stays available for unusual parcels.
-    const [scanMode, setScanMode] = useState<ScanOperationMode>('direct');
-    const [pinnedAction, setPinnedAction] = useState<string>('ANY_PERMITTED_PARCEL_STEP');
-    const [locationBarcode, setLocationBarcode] = useState<string>('');
+    const [scanMode, setScanMode] = useState<ScanOperationMode>(
+        initialPersisted.scanMode === 'verify' ? 'verify' : 'direct',
+    );
+    const [pinnedAction, setPinnedAction] = useState<string>(
+        typeof initialPersisted.pinnedAction === 'string' && initialPersisted.pinnedAction
+            ? initialPersisted.pinnedAction
+            : 'ANY_PERMITTED_PARCEL_STEP',
+    );
+    const [locationBarcode, setLocationBarcode] = useState<string>(
+        typeof initialPersisted.locationBarcode === 'string' ? initialPersisted.locationBarcode : '',
+    );
     const [queuedScans, setQueuedScans] = useState<QueuedScanItem[]>([]);
     const [lastBatchSync, setLastBatchSync] = useState<BatchSyncResponse<ScanApiPayload> | null>(null);
     const readNavigatorOnline = (): boolean => {
@@ -366,7 +396,22 @@ export default function ScanStation({
 
     const barcodeInputRef = useRef<HTMLInputElement | null>(null);
     const pendingRequest = useRef<AbortController | null>(null);
+    const focusScanner = () => {
+        if (typeof window === 'undefined') return;
+        window.requestAnimationFrame(() => barcodeInputRef.current?.focus());
+    };
     useOperationalRefresh(isSubmitting, ['activeHub', 'hubs', 'basePath', 'recentScans', 'pendingOriginIntake', 'counterPickups', 'counterTotal', 'stats', 'corridorStaging']);
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            window.sessionStorage.setItem(
+                scanStateStorageKey(activeHub?.id),
+                JSON.stringify({ activeTab, scanMode, pinnedAction, locationBarcode }),
+            );
+        } catch {
+            // Storage unavailable or full
+        }
+    }, [activeHub?.id, activeTab, scanMode, pinnedAction, locationBarcode]);
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const handleOnline = () => setIsOnline(readNavigatorOnline());
@@ -380,10 +425,24 @@ export default function ScanStation({
         };
     }, []);
     useEffect(() => {
+        const persisted = readPersistedScanState(activeHub?.id);
+        setActiveTab(
+            persisted.activeTab && ['scan', 'counter', 'logs', 'batch'].includes(persisted.activeTab)
+                ? persisted.activeTab
+                : 'scan',
+        );
+        setScanMode(persisted.scanMode === 'verify' ? 'verify' : 'direct');
+        setPinnedAction(
+            typeof persisted.pinnedAction === 'string' && persisted.pinnedAction
+                ? persisted.pinnedAction
+                : 'ANY_PERMITTED_PARCEL_STEP',
+        );
+        setLocationBarcode(typeof persisted.locationBarcode === 'string' ? persisted.locationBarcode : '');
         setLastResult(null);
         setMasterBagResult(null);
         setReturnResult(null);
         setScanError(null);
+        setLastFailedBarcode(null);
         setRecoveryUrl(null);
         setScanMessage(null);
         setSlotFeedback(null);
@@ -397,8 +456,8 @@ export default function ScanStation({
         return () => { pendingRequest.current?.abort(); pendingRequest.current = null; };
     }, [activeHub?.id]);
     useEffect(() => {
-        if (activeTab === 'scan') barcodeInputRef.current?.focus();
-    }, [activeTab, activeHub?.id]);
+        if (activeTab === 'scan' && !isSubmitting) focusScanner();
+    }, [activeTab, activeHub?.id, isSubmitting]);
 
     useEffect(() => {
         scannerAudio.setEnabled(audioEnabled);
@@ -457,6 +516,7 @@ export default function ScanStation({
         pendingRequest.current = request;
         setIsSubmitting(true);
         setScanError(null);
+        setLastFailedBarcode(null);
         setRecoveryUrl(null);
         setScanMessage(null);
         setSlotFeedback(null);
@@ -486,7 +546,8 @@ export default function ScanStation({
             playSound('error');
             setLastResult(null);
             setMasterBagResult(null);
-            setBarcodeInput(String(body.barcode ?? ''));
+            setLastFailedBarcode(rawCode || null);
+            setBarcodeInput('');
             setScanError(error instanceof Error ? error.message : 'The barcode could not be checked. Try again.');
             setRecoveryUrl(error instanceof WaybillRequestError ? error.recoveryUrl : null);
             setSessionExpired(error instanceof WaybillRequestError && [401, 419].includes(error.status));
@@ -494,6 +555,7 @@ export default function ScanStation({
             if (pendingRequest.current === request) {
                 pendingRequest.current = null;
                 setIsSubmitting(false);
+                focusScanner();
             }
         }
     };
@@ -527,6 +589,7 @@ export default function ScanStation({
         pendingRequest.current = request;
         setIsSubmitting(true);
         setScanError(null);
+        setLastFailedBarcode(null);
         setRecoveryUrl(null);
         setScanMessage(null);
         setSlotFeedback(null);
@@ -559,11 +622,13 @@ export default function ScanStation({
             const item = response.items[0];
             if (!item || item.outcome === 'rejected') {
                 playSound('error');
-                setBarcodeInput(code);
+                setLastFailedBarcode(code);
+                setBarcodeInput('');
                 setScanError(item?.error || `Direct scan could not confirm ${code}.`);
                 return;
             }
 
+            setLastFailedBarcode(null);
             setBarcodeInput('');
             if (response.scan_result?.delivery && response.scan_result?.prompt) {
                 applyScanPayload(response.scan_result, code);
@@ -592,7 +657,8 @@ export default function ScanStation({
                 return;
             }
             playSound('error');
-            setBarcodeInput(code);
+            setLastFailedBarcode(code);
+            setBarcodeInput('');
             setScanError(error instanceof Error ? error.message : 'Direct confirmation failed. Try again.');
             setRecoveryUrl(error instanceof WaybillRequestError ? error.recoveryUrl : null);
             setSessionExpired(error instanceof WaybillRequestError && [401, 419].includes(error.status));
@@ -600,6 +666,7 @@ export default function ScanStation({
             if (pendingRequest.current === request) {
                 pendingRequest.current = null;
                 setIsSubmitting(false);
+                focusScanner();
             }
         }
     };
@@ -610,6 +677,7 @@ export default function ScanStation({
         pendingRequest.current = request;
         setIsSubmitting(true);
         setScanError(null);
+        setLastFailedBarcode(null);
         setRecoveryUrl(null);
         setScanMessage(null);
         setSessionExpired(false);
@@ -772,9 +840,23 @@ export default function ScanStation({
     // Industrial Hardware Wedge Scanner Hook
     useBarcodeWedge({
         enabled: activeTab === 'scan',
+        primaryInputId: 'barcode-field',
         onScan: (scannedCode) => {
             const code = scannedCode.trim();
             if (!code) return;
+
+            // Hands-free Sorting Chute / Bin Lock (LOC-* / BAY-*)
+            if (/^(LOC|BAY)-[A-Z0-9-]+$/i.test(code)) {
+                const normalizedBin = code.toUpperCase();
+                scannerAudio.playCommand();
+                setLocationBarcode(normalizedBin);
+                setBarcodeInput('');
+                setScanError(null);
+                setLastFailedBarcode(null);
+                setScanMessage(`Locked sorting chute ${normalizedBin}.`);
+                focusScanner();
+                return;
+            }
 
             // Action Command Barcodes
             if (code === 'CMD-CONFIRM') {
@@ -799,8 +881,9 @@ export default function ScanStation({
                 setLastResult(null);
                 setMasterBagResult(null);
                 setScanError(null);
+                setLastFailedBarcode(null);
                 setScanMessage(null);
-                barcodeInputRef.current?.focus();
+                focusScanner();
                 return;
             }
 
@@ -812,9 +895,20 @@ export default function ScanStation({
     // Handle Manual Input Submit
     const handleInputSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (barcodeInput.trim()) {
-            handleBarcodeProcess(barcodeInput);
+        const trimmed = barcodeInput.trim();
+        if (!trimmed) return;
+        if (/^(LOC|BAY)-[A-Z0-9-]+$/i.test(trimmed)) {
+            const normalizedBin = trimmed.toUpperCase();
+            scannerAudio.playCommand();
+            setLocationBarcode(normalizedBin);
+            setBarcodeInput('');
+            setScanError(null);
+            setLastFailedBarcode(null);
+            setScanMessage(`Locked sorting chute ${normalizedBin}.`);
+            focusScanner();
+            return;
         }
+        handleBarcodeProcess(trimmed);
     };
 
     // Hub change handler
@@ -862,7 +956,7 @@ export default function ScanStation({
 
             {/* Underline Navigation Tabs + Live Wedge Status */}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line-200">
-                <div role="group" aria-label="Scanner views" className="-mb-px flex max-w-full items-center gap-6 overflow-x-auto text-sm font-sans">
+                <div role="group" aria-label="Scanner views" className="-mb-px flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-sans">
                     <button
                         type="button"
                         onClick={() => setActiveTab('scan')}
@@ -1015,7 +1109,8 @@ export default function ScanStation({
                                                     value={barcodeInput}
                                                     onChange={(e) => setBarcodeInput(e.target.value)}
                                                     placeholder="Ready for scanner — or type tracking code..."
-                                                    disabled={isSubmitting}
+                                                    readOnly={isSubmitting}
+                                                    aria-busy={isSubmitting}
                                                     autoFocus
                                                     className="min-h-11 w-full bg-white border border-zinc-300 text-zinc-900 placeholder-zinc-400 rounded-xl pl-10 pr-3.5 py-2 text-sm font-sans focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 shadow-2xs outline-hidden transition"
                                                 />
@@ -1135,7 +1230,7 @@ export default function ScanStation({
                                             </div>
                                             <div className="shrink-0 text-right">
                                                 <span className="inline-flex items-center justify-center rounded-chip bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-600">
-                                                    {lastResult.delivery.destination_bin ? `BIN: ${lastResult.delivery.destination_bin}` : 'SORT QUEUE'}
+                                                    {lastResult.delivery.destination_bin ? `BIN: ${lastResult.delivery.destination_bin.replace(/^BIN:\s*/i, '')}` : 'SORT QUEUE'}
                                                 </span>
                                             </div>
                                         </div>
@@ -1215,22 +1310,32 @@ export default function ScanStation({
                                                     {lastResult.delivery.mother_bag_slotting.reference || 'New bag required'}
                                                 </span>
                                             </div>
-                                            <div>
-                                                <div className="flex items-center justify-between text-xs mb-1.5">
-                                                    <span className="text-zinc-600 font-medium">
-                                                        Sack Capacity ({lastResult.delivery.mother_bag_slotting.parcel_count || 1} / {lastResult.delivery.mother_bag_slotting.max_parcels || 50} pouches)
-                                                    </span>
-                                                    <span className="font-bold text-zinc-900 tabular-nums">
-                                                        {lastResult.delivery.mother_bag_slotting.capacity_pct || 2}%
-                                                    </span>
-                                                </div>
-                                                <div className="w-full bg-zinc-200/80 rounded-full h-2 overflow-hidden">
-                                                    <div
-                                                        className="bg-brand-500 h-2 rounded-full transition-all duration-300"
-                                                        style={{ width: `${Math.min(100, Math.max(5, lastResult.delivery.mother_bag_slotting.capacity_pct || 2))}%` }}
-                                                    />
-                                                </div>
-                                            </div>
+                                            {(() => {
+                                                const slot = lastResult.delivery.mother_bag_slotting!;
+                                                const hasOpenBag = Boolean(slot.reference);
+                                                return hasOpenBag ? (
+                                                    <div>
+                                                        <div className="flex items-center justify-between text-xs mb-1.5">
+                                                            <span className="text-zinc-600 font-medium">
+                                                                Sack Capacity ({slot.parcel_count ?? 0} / {slot.max_parcels ?? 50} pouches)
+                                                            </span>
+                                                            <span className="font-bold text-zinc-900 tabular-nums">
+                                                                {slot.capacity_pct ?? 0}%
+                                                            </span>
+                                                        </div>
+                                                        <div className="w-full bg-zinc-200/80 rounded-full h-2 overflow-hidden">
+                                                            <div
+                                                                className="bg-brand-500 h-2 rounded-full transition-all duration-300"
+                                                                style={{ width: `${Math.min(100, Math.max(2, slot.capacity_pct ?? 0))}%` }}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-xs font-medium text-zinc-700">
+                                                        No open Mother Bag yet — click below to create &amp; pack.
+                                                    </p>
+                                                );
+                                            })()}
                                             <div className="flex items-center justify-between text-[11px] text-zinc-600 pt-1">
                                                 <span>Retained package weight: <strong>{lastResult.delivery.mother_bag_slotting.weight_kg == null ? 'Needs readings' : `${lastResult.delivery.mother_bag_slotting.weight_kg.toFixed(3)} kg`}</strong> / 25.0 kg</span>
                                                 <span className="font-medium text-zinc-500">
@@ -1244,7 +1349,9 @@ export default function ScanStation({
                                                 lastResult.delivery.dws?.is_baggable !== false && (
                                                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/80 pt-2.5">
                                                         <span className="text-xs text-zinc-600">
-                                                            Slot this pouch straight into the open Mother Bag from here.
+                                                            {lastResult.delivery.mother_bag_slotting.reference
+                                                                ? 'Slot this pouch straight into the open Mother Bag from here.'
+                                                                : 'Start a new open Mother Bag and pack this pouch immediately.'}
                                                         </span>
                                                         <button
                                                             type="button"
@@ -1252,7 +1359,11 @@ export default function ScanStation({
                                                             onClick={packCurrentParcelIntoOpenBag}
                                                             className={hubButton}
                                                         >
-                                                            {slottingBusy ? 'Packing...' : 'Add to open Mother Bag'}
+                                                            {slottingBusy
+                                                                ? 'Packing...'
+                                                                : lastResult.delivery.mother_bag_slotting.reference
+                                                                    ? 'Add to open Mother Bag'
+                                                                    : 'Add to new Mother Bag'}
                                                         </button>
                                                     </div>
                                                 )}
@@ -1527,7 +1638,45 @@ export default function ScanStation({
                                         </span>
                                     </div>
                                 </div>
-                            ) : (
+                            ) : scanError && !masterBagResult ? (
+                                <div role="alert" className="bg-red-50 rounded-xl border-2 border-red-400 shadow-xs p-6 sm:p-8 text-center font-sans space-y-4">
+                                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-700">
+                                        <AlertCircle className="h-8 w-8" aria-hidden="true" />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <p className="text-2xl sm:text-3xl font-black tracking-tight text-red-900">
+                                            SCAN REJECTED
+                                        </p>
+                                        {lastFailedBarcode && (
+                                            <p className="inline-block rounded-lg border border-red-300 bg-white px-3 py-1 text-sm font-bold tabular-nums text-red-900">
+                                                {lastFailedBarcode}
+                                            </p>
+                                        )}
+                                        <p className="text-sm font-semibold text-red-800 max-w-md mx-auto leading-relaxed">
+                                            {scanError}
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                                        {recoveryUrl && (
+                                            <Link href={recoveryUrl} className="inline-flex items-center rounded-xl bg-red-700 px-4 py-2 text-xs font-bold text-white hover:bg-red-800 transition">
+                                                Open parcel review
+                                            </Link>
+                                        )}
+                                        {sessionExpired && (
+                                            <button
+                                                type="button"
+                                                onClick={() => window.location.reload()}
+                                                className="inline-flex items-center rounded-xl border border-red-400 bg-white px-4 py-2 text-xs font-bold text-red-800 hover:bg-red-100 transition cursor-pointer"
+                                            >
+                                                Reload scanner
+                                            </button>
+                                        )}
+                                    </div>
+                                    <p className="text-xs font-medium text-red-700/90">
+                                        Input cleared &amp; focused — scan next parcel or set this parcel aside.
+                                    </p>
+                                </div>
+                            ) : !masterBagResult ? (
                                 <div className="bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden font-sans">
                                     {/* Command Terminal Header */}
                                     <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
@@ -1585,11 +1734,11 @@ export default function ScanStation({
                                         </details>
                                     </div>
                                 </div>
-                            )}
+                            ) : null}
                         </div>
                     </div>
 
-                    {(queuedScans.length > 0 || lastBatchSync !== null || !isOnline) && (
+                    {(queuedScans.length > 0 || !isOnline) && (
                         <BatchQueueWorkbench
                             queue={queuedScans}
                             isSyncing={isSubmitting}
