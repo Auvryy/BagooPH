@@ -7,7 +7,9 @@ use App\Models\LogisticsHub;
 use App\Models\LogisticsManifest;
 use App\Models\MotherBag;
 use App\Services\Logistics\CargoHandlingService;
+use App\Services\Logistics\HandoverHoldService;
 use App\Services\Logistics\LogisticsEligibilityService;
+use App\Services\Logistics\LogisticsManifestService;
 use App\Services\Logistics\MotherBagService;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,19 +35,7 @@ class MotherBagController extends Controller
             + ['physical_tag' => $bag->physical_tag, 'packing_policy_version' => $bag->packing_policy_version,
                 'capacity' => $handling->available() ? $handling->capacity($bag) : null,
                 'source' => $bag->source->only(['id', 'name', 'code', 'tier', 'latitude', 'longitude']), 'destination' => $bag->destination->only(['id', 'name', 'code', 'tier', 'latitude', 'longitude'])];
-        $detail = $selected ? $summary($selected) + [
-            'canPack' => $eligibility->canPackDispatch($actor, $selected->source),
-            'canOpen' => $eligibility->canIntake($actor, $selected->destination),
-            'sourceJobRole' => $eligibility->jobRole($actor, $selected->source),
-            'destinationJobRole' => $eligibility->jobRole($actor, $selected->destination),
-            'parcels' => $selected->parcels()->with('delivery')->get()->map(fn ($member) => [
-                'handling' => $member->handling_snapshot, 'id' => $member->delivery_id, 'tracking_number' => $member->delivery->tracking_number,
-                'status' => $member->delivery->status, 'removed' => $member->removed_at !== null, 'received' => $member->received_at !== null,
-            ]),
-            'events' => DB::table('mother_bag_events')->join('users', 'users.id', '=', 'mother_bag_events.actor_id')
-                ->where('mother_bag_id', $selected->id)->orderByDesc('mother_bag_events.id')
-                ->get(['event_type', 'barcode_scanned', 'users.name as actor', 'mother_bag_events.created_at']),
-        ] : null;
+        $detail = $selected ? $this->selectedDetail($request, $selected, $actor, $eligibility, $summary) : null;
 
         return Inertia::render('Hub/MotherBags', [
             'bags' => (clone $query)->latest()->paginate(20)->withQueryString()->through($summary), 'selectedBag' => $detail,
@@ -64,6 +54,39 @@ class MotherBagController extends Controller
             'packingAvailable' => $handling->available(), 'packingToken' => (string) Str::uuid(), 'commandToken' => (string) Str::uuid(),
             'creationToken' => (string) Str::uuid(), 'basePath' => $request->is('hub/*') ? '/hub/mother-bags' : '/mother-bags',
         ]);
+    }
+
+    private function selectedDetail(Request $request, MotherBag $selected, $actor, LogisticsEligibilityService $eligibility, callable $summary): array
+    {
+        $manifestService = app(LogisticsManifestService::class);
+        $manifest = $selected->manifest_id ? LogisticsManifest::with('destinationHub')->find($selected->manifest_id) : null;
+        $manifestReceipt = $manifest ? [
+            'id' => $manifest->id,
+            'reference' => $manifest->reference,
+            'version' => $manifest->version,
+            'status' => $manifest->status,
+            'canReceive' => $actor->isLogistics() && $eligibility->canScan($actor, $manifest->destinationHub),
+            'canClose' => $manifestService->canManageAtHub($actor, $manifest->destinationHub),
+            'counts' => $manifestService->receiptCounts($manifest),
+            'hasDiscrepancies' => $manifestService->openDiscrepancies($manifest)->isNotEmpty(),
+            'reviewedHold' => app(HandoverHoldService::class)->manifestParcelIds($manifest) !== [],
+            'basePath' => $request->is('hub/*') ? '/hub/manifests' : '/manifests',
+        ] : null;
+
+        return $summary($selected) + [
+            'canPack' => $eligibility->canPackDispatch($actor, $selected->source),
+            'canOpen' => $eligibility->canIntake($actor, $selected->destination),
+            'sourceJobRole' => $eligibility->jobRole($actor, $selected->source),
+            'destinationJobRole' => $eligibility->jobRole($actor, $selected->destination),
+            'manifestReceipt' => $manifestReceipt,
+            'parcels' => $selected->parcels()->with('delivery')->get()->map(fn ($member) => [
+                'handling' => $member->handling_snapshot, 'id' => $member->delivery_id, 'tracking_number' => $member->delivery->tracking_number,
+                'status' => $member->delivery->status, 'removed' => $member->removed_at !== null, 'received' => $member->received_at !== null,
+            ]),
+            'events' => DB::table('mother_bag_events')->join('users', 'users.id', '=', 'mother_bag_events.actor_id')
+                ->where('mother_bag_id', $selected->id)->orderByDesc('mother_bag_events.id')
+                ->get(['event_type', 'barcode_scanned', 'users.name as actor', 'mother_bag_events.created_at']),
+        ];
     }
 
     public function store(Request $request, MotherBagService $service)

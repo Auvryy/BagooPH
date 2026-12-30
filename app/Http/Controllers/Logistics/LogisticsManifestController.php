@@ -266,14 +266,35 @@ class LogisticsManifestController extends Controller
         } catch (DomainException $error) {
             return $this->conflict($request, $error);
         }
+        $autoClosed = false;
+        if ($action === 'receive' && $request->boolean('auto_close') && $result['manifest']->status === 'received') {
+            $manifestFresh = $result['manifest']->fresh(['destinationHub']);
+            if ($manifestFresh
+                && $this->service->canManageAtHub($request->user(), $manifestFresh->destinationHub)
+                && $this->service->openDiscrepancies($manifestFresh)->isEmpty()
+                && app(HandoverHoldService::class)->manifestParcelIds($manifestFresh) === []) {
+                try {
+                    $result = $this->service->command($manifestFresh, $request->user(), 'close', [
+                        'version' => $manifestFresh->version,
+                        'request_token' => (string) Str::uuid(),
+                        'notes' => 'Auto-closed after final expected parcel receipt.',
+                    ]);
+                    $autoClosed = true;
+                } catch (DomainException) {
+                    // Leave manifest in 'received' state if a concurrent guard blocks auto-close.
+                }
+            }
+        }
         if ($request->expectsJson()) {
-            return response()->json(['manifest' => $result['manifest']->state(), 'event_reference' => $result['event']->reference]);
+            return response()->json(['manifest' => $result['manifest']->state(), 'event_reference' => $result['event']->reference, 'auto_closed' => $autoClosed]);
         }
 
         return back()->with('success', match ($action) {
-            'receive' => $result['manifest']->status === 'received'
-                ? 'Parcel received. Every expected parcel has arrived: check them, then close the transfer.'
-                : 'Parcel receipt recorded.',
+            'receive' => $autoClosed
+                ? 'All expected parcels received and transfer auto-closed. Ready to sort.'
+                : ($result['manifest']->status === 'received'
+                    ? 'Parcel received. Every expected parcel has arrived: check them, then close the transfer.'
+                    : 'Parcel receipt recorded.'),
             'close' => 'Transfer closed. Its parcels can now be sorted or packed onward.',
             default => 'The manifest action was recorded.',
         });

@@ -7,13 +7,26 @@ import { HubBadge, HubButton, HubCategoryTabs, InfoHint, HubSearch, hubButton, h
 import HubPicker from '@/Components/Logistics/HubPicker';
 import { CapacityMeter, HandlingFields, HandlingSummary, emptyHandling, type Handling } from '@/Components/Logistics/CargoHandling';
 import WaybillCamera from '@/Components/WaybillCamera';
+import { useBarcodeWedge } from '@/hooks/useBarcodeWedge';
 import { nextTransferHubs } from '@/utils/hubWorkspace';
 
 type Hub = HubPlace & { id: number; name: string; code: string; tier: string; logistics_company_id: number; canScan: boolean; canPackDispatch?: boolean; canIntake?: boolean; jobRole?: string };
 type DispatchVehicle = { id: number; hub_id: number; plate: string; type: string; driver: string | null };
 type BagPreset = { key: string; label: string; max_count: number; max_weight_kg: number; max_volume_cm3: number };
+type ManifestReceipt = {
+    id: number;
+    reference: string;
+    version: number;
+    status: string;
+    canReceive: boolean;
+    canClose: boolean;
+    counts: { expected: number; normal_received: number; corrective_expected_received: number; unlisted_received: number; outstanding: number; confirmed_lost?: number };
+    hasDiscrepancies: boolean;
+    reviewedHold: boolean;
+    basePath: string;
+};
 type Bag = { capacity_preset?: string | null; packing_policy_version?: number | null; physical_tag?: string | null; capacity?: { count: number; weight_kg: number | null; volume_cm3: number | null; max_count: number; max_weight_kg: number; max_volume_cm3: number } | null; id: string; reference: string; status: string; seal_number: string | null; version: number; source_hub_id: number; destination_hub_id: number; manifest_id: number | null; parcels_count: number; source: Pick<Hub, 'id' | 'name' | 'code'>; destination: Pick<Hub, 'id' | 'name' | 'code'> };
-type Detail = Bag & { canPack: boolean; canOpen: boolean; sourceJobRole?: string; destinationJobRole?: string; parcels: { handling?: Handling | null; id: number; tracking_number: string; status: string; removed: boolean; received: boolean }[]; events: { event_type: string; barcode_scanned: string | null; actor: string; created_at: string }[] };
+type Detail = Bag & { canPack: boolean; canOpen: boolean; sourceJobRole?: string; destinationJobRole?: string; manifestReceipt?: ManifestReceipt | null; parcels: { handling?: Handling | null; id: number; tracking_number: string; status: string; removed: boolean; received: boolean }[]; events: { event_type: string; barcode_scanned: string | null; actor: string; created_at: string }[] };
 type Props = { activeHubId?: number | null; bagPresets?: BagPreset[]; packingAvailable?: boolean; packingToken?: string; commandToken?: string; bags: { data: Bag[]; links: { url: string | null; label: string; active: boolean }[] }; selectedBag: Detail | null; hubs: Hub[]; manifests: { id: number; reference: string; source_hub_id: number; destination_hub_id: number; vehicle_plate?: string; driver_name?: string }[]; creationToken: string; basePath: string; dispatchVehicles?: DispatchVehicle[] };
 const words = (value: string) => value.replaceAll('_', ' ');
 const DEFAULT_BAG_PRESETS: BagPreset[] = [
@@ -24,7 +37,7 @@ const DEFAULT_BAG_PRESETS: BagPreset[] = [
 
 export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, creationToken, basePath, packingAvailable = false, packingToken = creationToken, commandToken = creationToken, activeHubId = null, bagPresets = DEFAULT_BAG_PRESETS, dispatchVehicles = [] }: Props) {
     const [search, setSearch] = useState('');
-    const [bagCategory, setBagCategory] = useState<'all' | 'open' | 'sealed' | 'transit'>('all');
+    const [bagCategory, setBagCategory] = useState<'all' | 'open' | 'sealed' | 'transit' | 'done'>('all');
     const [manifestScan, setManifestScan] = useState('');
     const [continuousPack, setContinuousPack] = useState(true);
     const [showSealScanner, setShowSealScanner] = useState(false);
@@ -32,6 +45,16 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
     const [verifyScannerTarget, setVerifyScannerTarget] = useState<'barcode' | 'seal' | null>(null);
     const [revertingTracking, setRevertingTracking] = useState<string | null>(null);
     const [revertNotes, setRevertNotes] = useState('Mis-scanned parcel');
+    const [receiveBarcode, setReceiveBarcode] = useState('');
+    const [receiveAutoClose, setReceiveAutoClose] = useState(true);
+    const [receiveBusy, setReceiveBusy] = useState(false);
+    const [receiveError, setReceiveError] = useState<string | null>(null);
+    const [inlinePackError, setInlinePackError] = useState<string | null>(null);
+    const autoPackInputRef = useRef<HTMLInputElement | null>(null);
+    const selectedPackInputRef = useRef<HTMLInputElement | null>(null);
+    const bagReceiveInputRef = useRef<HTMLInputElement | null>(null);
+    const verifyBagRef = useRef<HTMLInputElement | null>(null);
+    const verifySealRef = useRef<HTMLInputElement | null>(null);
     const packableHubs = hubs.filter(hub => hub.canPackDispatch ?? hub.canScan);
     const defaultSourceHubId = activeHubId && packableHubs.some(hub => hub.id === activeHubId)
         ? String(activeHubId)
@@ -42,12 +65,14 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
     const matchingManifests = manifests.filter(item => item.source_hub_id === bag?.source_hub_id && item.destination_hub_id === bag?.destination_hub_id);
     const openBagsCount = bags.data.filter(item => item.status === 'open').length;
     const sealedBagsCount = bags.data.filter(item => item.status === 'sealed').length;
-    const transitBagsCount = bags.data.filter(item => ['in_transit', 'opened', 'received'].includes(item.status)).length;
+    const transitBagsCount = bags.data.filter(item => ['in_transit', 'opened'].includes(item.status)).length;
+    const doneBagsCount = bags.data.filter(item => item.status === 'received').length;
     const visibleBags = bags.data
         .filter(item => {
             if (bagCategory === 'open') return item.status === 'open';
             if (bagCategory === 'sealed') return item.status === 'sealed';
-            if (bagCategory === 'transit') return ['in_transit', 'opened', 'received'].includes(item.status);
+            if (bagCategory === 'transit') return ['in_transit', 'opened'].includes(item.status);
+            if (bagCategory === 'done') return item.status === 'received';
             return true;
         })
         .filter(item => [item.reference, item.source.name, item.destination.name, item.seal_number, item.status].join(' ').toLowerCase().includes(search.toLowerCase()));
@@ -62,7 +87,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
     });
     const pending = useRef(false);
     const packing = useForm({ source_hub_id: defaultSourceHubId, barcode: '', physical_tag: '', physical_checked: false, request_token: packingToken, handling: emptyHandling() });
-    const prefillBagFields = Boolean(bag && ['sealed', 'in_transit'].includes(bag.status));
+    const prefillBagFields = Boolean(bag && bag.status === 'sealed');
     const defaultManifestId = bag?.status === 'sealed' && !bag.manifest_id && matchingManifests.length === 1
         ? String(matchingManifests[0].id)
         : '';
@@ -74,7 +99,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
         seal_number: prefillBagFields ? (bag?.seal_number ?? '') : '',
         manifest_id: defaultManifestId,
         notes: '',
-        seal_intact: bag?.status === 'in_transit',
+        seal_intact: false,
     });
     const send = useForm({ vehicle_id: dispatchVehicles.length === 1 ? String(dispatchVehicles[0].id) : '', seal_number: bag?.seal_number ?? '', request_token: commandToken });
     useEffect(() => {
@@ -92,7 +117,10 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
         setShowSealScanner(false);
         setLoadScannerTarget(null);
         setVerifyScannerTarget(null);
-        const shouldPrefill = Boolean(bag && ['sealed', 'in_transit'].includes(bag.status));
+        setReceiveBarcode('');
+        setReceiveError(null);
+        setInlinePackError(null);
+        const shouldPrefill = Boolean(bag && bag.status === 'sealed');
         const autoManifestId = bag?.status === 'sealed' && !bag.manifest_id && matchingManifests.length === 1
             ? String(matchingManifests[0].id)
             : '';
@@ -104,9 +132,16 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
             seal_number: shouldPrefill ? (bag?.seal_number ?? '') : '',
             manifest_id: autoManifestId,
             notes: '',
-            seal_intact: bag?.status === 'in_transit',
+            seal_intact: false,
         });
         action.clearErrors();
+        if (bag?.canOpen && bag.status === 'in_transit') {
+            window.requestAnimationFrame(() => verifyBagRef.current?.focus());
+        } else if (bag?.status === 'opened' && bag.manifestReceipt?.status === 'dispatched' && bag.manifestReceipt.canReceive) {
+            window.requestAnimationFrame(() => bagReceiveInputRef.current?.focus());
+        } else if (bag?.canPack && bag.status === 'open') {
+            window.requestAnimationFrame(() => selectedPackInputRef.current?.focus());
+        }
     }, [bag?.id, bag?.version, bag?.status, bag?.reference, bag?.seal_number]);
     useEffect(() => create.setData('creation_token', creationToken), [creationToken]);
     useEffect(() => {
@@ -121,11 +156,33 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
     const command = (name: string) => {
         if (!bag || pending.current) return;
         pending.current = true;
-        action.post(`${basePath}/${bag.id}/${name}`, { preserveScroll: true, onFinish: () => { pending.current = false; } });
+        setInlinePackError(null);
+        action.post(`${basePath}/${bag.id}/${name}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (name === 'add') {
+                    action.setData('barcode', '');
+                }
+            },
+            onError: (errs) => {
+                if (name === 'add') {
+                    const msg = Object.values(errs).filter(Boolean).join(' ');
+                    setInlinePackError(msg || 'Could not pack parcel.');
+                    action.setData('barcode', '');
+                }
+            },
+            onFinish: () => {
+                pending.current = false;
+                if (name === 'add') {
+                    window.requestAnimationFrame(() => selectedPackInputRef.current?.focus());
+                }
+            },
+        });
     };
     const packScannedWaybill = (code: string) => {
         if (!bag || pending.current) return;
         pending.current = true;
+        setInlinePackError(null);
         router.post(`${basePath}/${bag.id}/add`, {
             request_token: crypto.randomUUID(),
             handling: action.data.handling,
@@ -133,8 +190,95 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
             barcode: code,
         }, {
             preserveScroll: true,
+            onSuccess: () => {
+                action.setData('barcode', '');
+            },
+            onError: (errs) => {
+                const msg = Object.values(errs).filter(Boolean).join(' ');
+                setInlinePackError(msg || 'Could not pack parcel.');
+                action.setData('barcode', '');
+            },
             onFinish: () => {
                 pending.current = false;
+                window.requestAnimationFrame(() => selectedPackInputRef.current?.focus());
+            },
+        });
+    };
+    const receiveBagParcel = (code: string) => {
+        const mr = bag?.manifestReceipt;
+        const trimmed = code.trim();
+        if (!mr || !trimmed || pending.current) return;
+        pending.current = true;
+        setReceiveBusy(true);
+        setReceiveError(null);
+        router.post(`${mr.basePath}/${mr.id}/receive`, {
+            version: mr.version,
+            request_token: crypto.randomUUID(),
+            barcode: trimmed,
+            condition: 'intact',
+            auto_close: receiveAutoClose && mr.canClose && !mr.hasDiscrepancies && !mr.reviewedHold,
+        }, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setReceiveBarcode('');
+            },
+            onError: (errs) => {
+                const msg = Object.values(errs).filter(Boolean).join(' ');
+                setReceiveError(msg || 'Could not receive parcel.');
+                setReceiveBarcode('');
+            },
+            onFinish: () => {
+                pending.current = false;
+                setReceiveBusy(false);
+                window.requestAnimationFrame(() => bagReceiveInputRef.current?.focus());
+            },
+        });
+    };
+    const closeBagManifest = () => {
+        const mr = bag?.manifestReceipt;
+        if (!mr || pending.current) return;
+        pending.current = true;
+        setReceiveBusy(true);
+        setReceiveError(null);
+        router.post(`${mr.basePath}/${mr.id}/close`, {
+            version: mr.version,
+            request_token: crypto.randomUUID(),
+            notes: 'Closed after verifying all parcels inside opened Mother Bag.',
+        }, {
+            preserveScroll: true,
+            onError: (errs) => {
+                const msg = Object.values(errs).filter(Boolean).join(' ');
+                setReceiveError(msg || 'Could not close transfer.');
+            },
+            onFinish: () => {
+                pending.current = false;
+                setReceiveBusy(false);
+            },
+        });
+    };
+    const autoPackSubmit = (code: string) => {
+        const trimmed = code.trim();
+        if (!trimmed || pending.current || !packing.data.source_hub_id) return;
+        pending.current = true;
+        setInlinePackError(null);
+        router.post(`${basePath}/pack`, {
+            ...packing.data,
+            barcode: trimmed,
+            request_token: crypto.randomUUID(),
+        }, {
+            preserveScroll: true,
+            onSuccess: () => {
+                packing.reset('barcode', 'handling');
+                packing.setData('request_token', crypto.randomUUID());
+            },
+            onError: (errs) => {
+                const msg = Object.values(errs).filter(Boolean).join(' ');
+                setInlinePackError(msg || 'Could not pack parcel.');
+                packing.setData('barcode', '');
+            },
+            onFinish: () => {
+                pending.current = false;
+                window.requestAnimationFrame(() => autoPackInputRef.current?.focus());
             },
         });
     };
@@ -160,6 +304,25 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
     const source = hubs.find(hub => String(hub.id) === create.data.source_hub_id);
     const destination = hubs.find(hub => String(hub.id) === create.data.destination_hub_id);
     const receivingHubs = nextTransferHubs(hubs.filter(hub => hub.logistics_company_id === source?.logistics_company_id), source);
+    const soleReceivingHubId = receivingHubs.length === 1 ? String(receivingHubs[0].id) : '';
+    useEffect(() => {
+        if (soleReceivingHubId && create.data.destination_hub_id !== soleReceivingHubId) {
+            create.setData('destination_hub_id', soleReceivingHubId);
+        }
+    }, [soleReceivingHubId]);
+    const isAutoPackActive = !bag && packingAvailable;
+    const isSelectedPackActive = Boolean(bag?.canPack && bag.status === 'open');
+    const isBagReceiveActive = Boolean(bag?.status === 'opened' && bag.manifestReceipt?.canReceive && bag.manifestReceipt.status === 'dispatched');
+    const activeWedgeInputId = isBagReceiveActive ? 'motherbag-receive-input' : isSelectedPackActive ? 'motherbag-pack-input' : 'motherbag-autopack-input';
+    useBarcodeWedge({
+        enabled: isAutoPackActive || isSelectedPackActive || isBagReceiveActive,
+        primaryInputId: activeWedgeInputId,
+        onScan: (code) => {
+            if (isBagReceiveActive) receiveBagParcel(code);
+            else if (isSelectedPackActive) packScannedWaybill(code);
+            else if (isAutoPackActive) autoPackSubmit(code);
+        },
+    });
     const activeParcels = bag ? bag.parcels.filter(item => !item.removed) : [];
     const error = Object.values(action.errors).concat(Object.values(create.errors), Object.values(packing.errors)).filter(Boolean);
 
@@ -211,6 +374,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                         { id: 'open', label: 'Packing', count: openBagsCount },
                                         { id: 'sealed', label: 'Sealed', count: sealedBagsCount },
                                         { id: 'transit', label: 'Moving', count: transitBagsCount },
+                                        { id: 'done', label: 'Done', count: doneBagsCount },
                                     ]}
                                 />
                             </div>
@@ -249,7 +413,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                                                 </span>
                                                             )}
                                                             <span className="shrink-0 text-xs tabular-nums text-ink-600">
-                                                                {item.capacity ? `${item.capacity.count}/${item.capacity.max_count}` : item.parcels_count} parcels{item.seal_number ? ` · Seal ${item.seal_number}` : ''}
+                                                                {item.capacity ? `${item.capacity.count}/${item.capacity.max_count}` : item.parcels_count} {(item.capacity ? item.capacity.count : item.parcels_count) === 1 ? 'parcel' : 'parcels'}{item.seal_number ? ` · Seal ${item.seal_number}` : ''}
                                                             </span>
                                                         </div>
                                                     </Link>
@@ -389,18 +553,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                 <form
                                     onSubmit={event => {
                                         event.preventDefault();
-                                        if (pending.current) return;
-                                        pending.current = true;
-                                        packing.post(`${basePath}/pack`, {
-                                            preserveScroll: true,
-                                            onSuccess: () => {
-                                                packing.reset('barcode', 'handling');
-                                                packing.setData('request_token', crypto.randomUUID());
-                                            },
-                                            onFinish: () => {
-                                                pending.current = false;
-                                            },
-                                        });
+                                        autoPackSubmit(packing.data.barcode);
                                     }}
                                 >
                                     <div className="space-y-4 p-5 sm:p-6">
@@ -416,13 +569,23 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                         {packableHubs.length > 1 && (
                                             <HubPicker label="Packing at" hubs={packableHubs} value={packing.data.source_hub_id} onChange={id => packing.setData('source_hub_id', id)} />
                                         )}
+                                        {inlinePackError && (
+                                            <div role="alert" className="rounded-control border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-800">
+                                                {inlinePackError}
+                                            </div>
+                                        )}
                                         <div className="flex flex-col gap-2 sm:flex-row">
                                             <label className="min-w-0 flex-1">
                                                 <span className="sr-only">Parcel waybill</span>
                                                 <input
+                                                    id="motherbag-autopack-input"
+                                                    ref={autoPackInputRef}
+                                                    autoFocus
                                                     required
                                                     maxLength={255}
                                                     autoComplete="off"
+                                                    readOnly={packing.processing}
+                                                    aria-busy={packing.processing}
                                                     placeholder="Scan or type waybill"
                                                     className={`${hubInput} h-12 text-base`}
                                                     value={packing.data.barcode}
@@ -433,7 +596,12 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                                 {packing.processing ? 'Adding…' : 'Add to bag'}
                                             </button>
                                         </div>
-                                        <HandlingFields value={packing.data.handling} onChange={value => packing.setData('handling', value)} disabled={packing.processing} />
+                                        <details className="rounded-control bg-surface-50 px-4 py-3">
+                                            <summary className="cursor-pointer text-sm font-medium text-ink-900">Optional package readings (weight / dimensions)</summary>
+                                            <div className="mt-3">
+                                                <HandlingFields value={packing.data.handling} onChange={value => packing.setData('handling', value)} disabled={packing.processing} />
+                                            </div>
+                                        </details>
                                         <details className="rounded-control bg-surface-50 px-4 py-3">
                                             <summary className="cursor-pointer text-sm font-medium text-ink-900">Reusable sack tag (optional)</summary>
                                             <label className="mt-3 block text-xs font-medium text-ink-700">
@@ -479,7 +647,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                                     <span>{bag.destination.name}</span>
                                                 </p>
                                                 <p className="mt-0.5 text-[13px] text-ink-600">
-                                                    {bag.parcels_count} parcels · {bag.seal_number ? `Seal ${bag.seal_number}` : 'Not sealed'}
+                                                    {bag.parcels_count} {bag.parcels_count === 1 ? 'parcel' : 'parcels'} · {bag.seal_number ? `Seal ${bag.seal_number}` : 'Not sealed'}
                                                     {bag.physical_tag && <> · Sack {bag.physical_tag}</>}
                                                     {manifestHref && <> · <Link className="font-medium text-ink-900 underline decoration-line-300 underline-offset-4 hover:decoration-ink-900" href={manifestHref}>Open transport manifest</Link></>}
                                                 </p>
@@ -542,14 +710,38 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                             </label>
                                         </div>
                                         <div className="space-y-5 p-5 sm:p-6">
+                                            {inlinePackError && (
+                                                <div role="alert" className="rounded-control border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-800">
+                                                    {inlinePackError}
+                                                </div>
+                                            )}
                                             <form onSubmit={event => submit(event, 'add')} className="flex flex-col gap-2 sm:flex-row">
                                                 <label className="min-w-0 flex-1">
                                                     <span className="sr-only">Parcel waybill</span>
-                                                    <input autoFocus required autoComplete="off" className={`${hubInput} h-12 text-base`} value={action.data.barcode} onChange={event => action.setData('barcode', event.target.value)} placeholder="Scan or type waybill" />
+                                                    <input
+                                                        id="motherbag-pack-input"
+                                                        ref={selectedPackInputRef}
+                                                        autoFocus
+                                                        required
+                                                        autoComplete="off"
+                                                        readOnly={action.processing}
+                                                        aria-busy={action.processing}
+                                                        className={`${hubInput} h-12 text-base`}
+                                                        value={action.data.barcode}
+                                                        onChange={event => action.setData('barcode', event.target.value)}
+                                                        placeholder="Scan or type waybill"
+                                                    />
                                                 </label>
                                                 <button disabled={action.processing} className={`${hubPrimary} h-12 px-6`}>{action.processing ? 'Adding…' : 'Add parcel'}</button>
                                             </form>
-                                            {bag.packing_policy_version && <HandlingFields value={action.data.handling} onChange={value => action.setData('handling', value)} disabled={action.processing} />}
+                                            {bag.packing_policy_version && (
+                                                <details className="rounded-control bg-surface-50 px-4 py-3">
+                                                    <summary className="cursor-pointer text-sm font-medium text-ink-900">Optional package readings (weight / dimensions)</summary>
+                                                    <div className="mt-3">
+                                                        <HandlingFields value={action.data.handling} onChange={value => action.setData('handling', value)} disabled={action.processing} />
+                                                    </div>
+                                                </details>
+                                            )}
                                             <WaybillCamera
                                                 continuous={continuousPack}
                                                 cooldownMs={1800}
@@ -667,7 +859,7 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                                     Verify arriving seal
                                                     <InfoHint>Check the master tag and physical seal before receiving the parcels inside.</InfoHint>
                                                 </h2>
-                                                <p className="mt-0.5 text-xs text-ink-600">Expected bag tag and seal are pre-filled. Scan the bag QR/barcode with your camera or verify directly.</p>
+                                                <p className="mt-0.5 text-xs text-ink-600">Scan the physical master bag tag and numbered tamper seal, then confirm the seal is intact.</p>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <button
@@ -701,8 +893,37 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                                 />
                                             )}
                                             <div className="grid gap-4 sm:grid-cols-2">
-                                                <label><span className={fieldLabel}>Scanned master bag tag</span><input required className={`${hubInput} mt-1.5 tabular-nums`} value={action.data.barcode} onChange={event => action.setData('barcode', event.target.value)} /></label>
-                                                <label><span className={fieldLabel}>Seal number observed</span><input required className={`${hubInput} mt-1.5 tabular-nums`} value={action.data.seal_number} onChange={event => action.setData('seal_number', event.target.value)} /></label>
+                                                <label>
+                                                    <span className={fieldLabel}>Scanned master bag tag</span>
+                                                    <input
+                                                        ref={verifyBagRef}
+                                                        autoFocus
+                                                        required
+                                                        autoComplete="off"
+                                                        placeholder="Scan BAG-..."
+                                                        className={`${hubInput} mt-1.5 tabular-nums`}
+                                                        value={action.data.barcode}
+                                                        onChange={event => action.setData('barcode', event.target.value)}
+                                                        onKeyDown={event => {
+                                                            if (event.key === 'Enter' && action.data.barcode.trim() && !action.data.seal_number.trim()) {
+                                                                event.preventDefault();
+                                                                verifySealRef.current?.focus();
+                                                            }
+                                                        }}
+                                                    />
+                                                </label>
+                                                <label>
+                                                    <span className={fieldLabel}>Seal number observed</span>
+                                                    <input
+                                                        ref={verifySealRef}
+                                                        required
+                                                        autoComplete="off"
+                                                        placeholder="Scan SL-..."
+                                                        className={`${hubInput} mt-1.5 tabular-nums`}
+                                                        value={action.data.seal_number}
+                                                        onChange={event => action.setData('seal_number', event.target.value)}
+                                                    />
+                                                </label>
                                             </div>
                                             <label className="flex items-center gap-2.5 text-sm text-ink-700">
                                                 <input required type="checkbox" checked={action.data.seal_intact} onChange={event => action.setData('seal_intact', event.target.checked)} className="rounded-chip border-line-300 text-brand-500 focus:ring-brand-500" />
@@ -711,6 +932,62 @@ export default function MotherBags({ bags, selectedBag: bag, hubs, manifests, cr
                                             <HubButton primary disabled={action.processing}>Verify and open bag</HubButton>
                                         </form>
                                     </section>
+                                )}
+
+                                {bag.status === 'opened' && bag.manifestReceipt && bag.manifestReceipt.status === 'dispatched' && bag.manifestReceipt.canReceive && (
+                                    <section aria-labelledby="bag-receive-title" className={card}>
+                                        <div className="space-y-4 p-5 sm:p-6">
+                                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                                <div>
+                                                    <h2 id="bag-receive-title" className="text-lg font-semibold text-ink-900">Receive parcels from this opened bag</h2>
+                                                    <p className="text-xs text-ink-600">
+                                                        Transfer #{bag.manifestReceipt.id} ({bag.manifestReceipt.reference}) · {bag.manifestReceipt.counts.normal_received + bag.manifestReceipt.counts.corrective_expected_received} of {bag.manifestReceipt.counts.expected} received
+                                                    </p>
+                                                </div>
+                                                {bag.manifestReceipt.canClose && !bag.manifestReceipt.hasDiscrepancies && !bag.manifestReceipt.reviewedHold && (
+                                                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
+                                                        <input type="checkbox" checked={receiveAutoClose} onChange={event => setReceiveAutoClose(event.target.checked)} className="rounded-chip border-line-300 text-brand-500 focus:ring-brand-500" />
+                                                        Auto-close transfer when last parcel arrives
+                                                    </label>
+                                                )}
+                                            </div>
+                                            {receiveError && (
+                                                <div role="alert" className="rounded-control border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-800">
+                                                    {receiveError}
+                                                </div>
+                                            )}
+                                            <form onSubmit={event => { event.preventDefault(); receiveBagParcel(receiveBarcode); }} className="flex flex-col gap-2 sm:flex-row">
+                                                <label className="min-w-0 flex-1">
+                                                    <span className="sr-only">Arriving parcel waybill</span>
+                                                    <input
+                                                        id="motherbag-receive-input"
+                                                        ref={bagReceiveInputRef}
+                                                        autoFocus
+                                                        required
+                                                        autoComplete="off"
+                                                        readOnly={receiveBusy}
+                                                        aria-busy={receiveBusy}
+                                                        placeholder="Scan arriving waybill from bag"
+                                                        className={`${hubInput} h-12 text-base`}
+                                                        value={receiveBarcode}
+                                                        onChange={event => setReceiveBarcode(event.target.value)}
+                                                    />
+                                                </label>
+                                                <button disabled={receiveBusy || !receiveBarcode.trim()} className={`${hubPrimary} h-12 px-6`}>
+                                                    {receiveBusy ? 'Recording…' : 'Record receipt'}
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </section>
+                                )}
+
+                                {bag.status === 'opened' && bag.manifestReceipt && bag.manifestReceipt.status === 'received' && bag.manifestReceipt.canClose && !bag.manifestReceipt.hasDiscrepancies && !bag.manifestReceipt.reviewedHold && (
+                                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-brand-200 bg-brand-50 px-5 py-4">
+                                        <p className="text-sm font-medium text-ink-900">All expected parcels on Transfer #{bag.manifestReceipt.id} arrived. Close it to start sorting.</p>
+                                        <HubButton primary disabled={receiveBusy} onClick={closeBagManifest}>
+                                            {receiveBusy ? 'Closing…' : 'Close transfer & start sorting'}
+                                        </HubButton>
+                                    </div>
                                 )}
 
                                 {bag.status === 'received' && (
